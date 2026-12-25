@@ -5,7 +5,7 @@ The live site uses two free services: Render runs the site and Neon holds the da
 ## Before the first time
 
 1. **Repository.** Create a public GitHub repository and push the project. The checks in `.github/workflows/checks.yml` must pass, because Render waits for them.
-2. **Database (you).** In Neon, create a project called `plainrole` in Frankfurt. Copy its connection address.
+2. **Database (you).** In Neon, create a project called `plainrole` in Frankfurt. Turn off "Connection pooling" in the connection window, then copy the address. Its host name must not contain `-pooler`. The site keeps its own small pool, and it sets a time limit on queries that the pooled address does not support.
 3. **Site (you).** In Render, choose New, then Blueprint, and pick the repository. Render reads `render.yaml` and asks for `DATABASE_URL` once. Paste the Neon address there.
 
 The first start creates the tables, loads the sample and opens the site.
