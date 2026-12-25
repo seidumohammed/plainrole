@@ -1,0 +1,80 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgres://plainrole:plainrole_dev@127.0.0.1:5432/plainrole
+  ADMIN_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run types
+      - name: Migrations match the schema
+        run: npm run db:generate && git diff --exit-code drizzle && test -z "$(git status --porcelain drizzle)"
+
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:create
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t plainrole .
+      - name: Start it with the memory of the free server and try it
+        run: |
+          docker run -d --name app --network host --memory 512m \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            -e SAMPLE_DATA=true plainrole
+          url=http://127.0.0.1:10000
+          for _ in $(seq 60); do curl -sf $url/healthz && break; sleep 1; done
+          curl -sf "$url/jobs?q=acountant" | grep 'accountant</strong>'
+          curl -sf $url/jobs/head-chef-thistledown | grep 'application/ld+json'
+          test "$(docker exec app id -un)" = node
+      - if: always()
+        run: docker logs app

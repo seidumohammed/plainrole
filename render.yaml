@@ -1,0 +1,15 @@
+# Render reads this file to create the live demo. The database is on Neon.
+services:
+  - type: web
+    name: plainrole
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Render asks for this once. Paste the Neon address there.
+      - key: SAMPLE_DATA
+        value: "true"
