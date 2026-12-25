@@ -13,6 +13,12 @@ export default async function CompaniesPage() {
   return (
     <>
       <h1>Companies</h1>
+      {companies.length === 0 && (
+        <p>
+          No company has posted its own jobs here yet.{" "}
+          <Link href="/jobs">See all jobs</Link>.
+        </p>
+      )}
       <ul className="company-grid">
         {companies.map((company) => (
           <li key={company.slug}>

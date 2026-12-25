@@ -29,6 +29,20 @@
       "when": 1798186089457,
       "tag": "0003_email",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798208596013,
+      "tag": "0004_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798209437308,
+      "tag": "0005_outside_jobs",
+      "breakpoints": true
     }
   ]
 }

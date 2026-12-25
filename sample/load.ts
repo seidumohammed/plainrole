@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, inArray, notExists, sql, eq } from "drizzle-orm";
 import type { Database } from "../src/db/client";
-import { companies, jobs, type Job } from "../src/db/schema";
+import { companies, jobs, members, type Job } from "../src/db/schema";
+import { guessKind } from "../src/lib/categories";
 import { slugify } from "../src/lib/slug";
 import { markets, sampleCompanies, type Country } from "./companies";
 import {
@@ -56,12 +57,17 @@ export function buildSample(now: Date) {
       const closes = status === "closed" ? -5 : 2 + ((n * 11) % 40);
       const workplace: NonNullable<Job["workplace"]> = !role.desk
         ? "on_site"
-        : pick(["hybrid", "remote", "on_site", "hybrid", "remote"], n);
+        : pick(
+            ["hybrid", "remote", "on_site", "hybrid", "remote_worldwide"],
+            n,
+          );
+      const remote = workplace.startsWith("remote");
       return {
         companySlug: company.slug,
         slug: `${slugify(role.title)}-${company.slug}`,
         status,
         title: role.title,
+        kind: guessKind(role.title),
         summary: role.summary,
         duties: role.duties,
         needs: role.needs,
@@ -81,8 +87,9 @@ export function buildSample(now: Date) {
         ),
         ...pay(role, office.country, hourly),
         workplace,
-        city: workplace === "remote" ? null : office.city,
-        country: office.country,
+        city: remote ? null : office.city,
+        country: remote ? null : office.country,
+        remoteCountries: workplace === "remote" ? [office.country] : [],
         hours: hourly ? ("part_time" as const) : ("full_time" as const),
         closesOn: day(closes).toISOString().slice(0, 10),
         timeZone: office.timeZone,
@@ -134,5 +141,36 @@ export async function loadSample(db: Database, now: Date) {
         .onConflictDoUpdate({ target: jobs.slug, set: values });
     }
     return { companies: saved.length, jobs: rows.length };
+  });
+}
+
+/**
+ * Takes the invented companies and jobs away. Real jobs and invented ones must
+ * never stand on one site. A company that somebody joined is left alone.
+ */
+export async function removeSample(db: Database) {
+  const invented = db
+    .select({ id: companies.id })
+    .from(companies)
+    .where(
+      and(
+        inArray(
+          companies.slug,
+          sampleCompanies.map(({ slug }) => slug),
+        ),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(members)
+            .where(eq(members.companyId, companies.id)),
+        ),
+      ),
+    );
+  return db.transaction(async (tx) => {
+    await tx.delete(jobs).where(inArray(jobs.companyId, invented));
+    const { rowCount } = await tx
+      .delete(companies)
+      .where(inArray(companies.id, invented));
+    return rowCount ?? 0;
   });
 }

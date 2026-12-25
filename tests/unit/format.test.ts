@@ -44,11 +44,23 @@ describe("pay", () => {
 
 describe("place", () => {
   it.each([
-    ["on_site", "Leeds", "Leeds, United Kingdom"],
-    ["hybrid", "Leeds", "Leeds, United Kingdom (part remote)"],
-    ["remote", null, "Remote, United Kingdom"],
+    ["on_site", "Leeds", "Leeds, United Kingdom (on site)"],
+    ["hybrid", "Leeds", "Leeds, United Kingdom (hybrid)"],
+    ["remote_worldwide", null, "Remote, worldwide"],
   ] as const)("describes %s work", (workplace, city, expected) => {
-    expect(formatPlace({ workplace, city, country: "GB" })).toBe(expected);
+    const country = city && "GB";
+    expect(formatPlace({ workplace, city, country, remoteCountries: [] })).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    [["GH"], "Remote, in Ghana"],
+    [["NG", "GH", "KE"], "Remote, in Ghana, Kenya and Nigeria"],
+    [["NG", "GH", "KE", "ZA"], "Remote, in 4 countries"],
+  ])("names the countries of a remote job: %j", (remoteCountries, expected) => {
+    const place = { workplace: "remote", city: null, country: null } as const;
+    expect(formatPlace({ ...place, remoteCountries })).toBe(expected);
   });
 });
 

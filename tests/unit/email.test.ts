@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { confirmMessage, invitationMessage } from "@/email/messages";
-import { waitAfter } from "@/email/outbox";
+import { waitAfter } from "@/lib/worker";
 import { seal, unseal } from "@/email/seal";
 import { chooseSend, resend } from "@/email/send";
 

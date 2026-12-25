@@ -298,7 +298,7 @@ textarea {
   font: inherit;
   color: inherit;
 }
-input:not([type="checkbox"], [type="radio"]),
+input:not([type="checkbox"], [type="radio"], [type="hidden"]),
 select,
 textarea {
   width: 100%;
@@ -572,6 +572,10 @@ summary {
   gap: 0.25rem;
   margin-bottom: 1.1rem;
 }
+.entry input[type="file"] {
+  height: auto;
+  padding: 0.65rem 0.75rem;
+}
 .entry label {
   font-weight: 600;
 }
@@ -613,6 +617,9 @@ summary {
 .message,
 .problem {
   margin-bottom: 1.25rem;
+}
+.after-button {
+  margin-top: 1rem;
 }
 .message > :last-child {
   margin-bottom: 0;

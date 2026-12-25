@@ -12,6 +12,9 @@ const full = {
   benefits: "",
   hiringSteps: "A call\nAn interview",
   skills: "Payroll, Excel",
+  questions: "",
+  kind: "accounting",
+  remoteCountries: "",
   contract: "permanent",
   level: "mid",
   payMin: "38,000",
@@ -56,6 +59,7 @@ describe("the job form", () => {
 
   it.each([
     "summary",
+    "kind",
     "duties",
     "needs",
     "hiringSteps",
@@ -72,9 +76,29 @@ describe("the job form", () => {
   });
 
   it("forgets the city of a remote job", () => {
-    const { values, errors } = read({ workplace: "remote" });
+    const { values, errors } = read({ workplace: "remote_worldwide" });
     expect(errors).toEqual({});
-    expect(values.city).toBeNull();
+    expect(values).toMatchObject({
+      city: null,
+      country: null,
+      remoteCountries: [],
+    });
+  });
+
+  it("needs the countries of a remote job that is not for everybody", () => {
+    const from = (remoteCountries: string) =>
+      read({ workplace: "remote", remoteCountries });
+    expect(from("Kenya\nghana, GH").values.remoteCountries).toEqual([
+      "GH",
+      "KE",
+    ]);
+    expect(from("Kenya").errors).toEqual({});
+    expect(from("").errors).toHaveProperty("remoteCountries");
+    expect(from("Ghana\nNarnia").errors.remoteCountries).toContain("Narnia");
+    // Left in the form by mistake, for a job at an office.
+    expect(read({ remoteCountries: "Ghana" }).values.remoteCountries).toEqual(
+      [],
+    );
   });
 
   it("uses one amount for both ends", () => {

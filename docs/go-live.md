@@ -8,22 +8,25 @@ The live site uses two free services: Render runs the site and Neon holds the da
 2. **Database (you).** In Neon, create a project called `plainrole` in Frankfurt. Turn off "Connection pooling" in the connection window, then copy the address. Its host name must not contain `-pooler`. The site keeps its own small pool, and it sets a time limit on queries that the pooled address does not support.
 3. **Site (you).** In Render, choose New, then Blueprint, and pick the repository. Render reads `render.yaml` and asks for `DATABASE_URL` once. Paste the Neon address there.
 
-The first start creates the tables, loads the sample and opens the site.
+The first start creates the tables and opens the site. Real jobs begin to arrive within a minute, and the first full round takes a few minutes.
 
 ## What happens at each start
 
-1. `prepare.cjs` waits for the database, applies new migrations and moves the sample dates forward.
+1. `prepare.cjs` waits for the database, applies new migrations and removes any invented companies.
 2. `server.js` starts the site.
+3. If the last round was more than 20 hours ago, a worker reads new jobs from Himalayas.
 
 If the first step fails, the site does not start, and Render keeps the previous version running during a new release.
 
-The free server sleeps after 15 minutes without visitors and starts again on the next visit. The first visitor waits about a minute, and the sample is refreshed.
+The free server sleeps after 15 minutes without visitors and starts again on the next visit. The first visitor waits about a minute. Jobs are only refreshed while the server is awake, so after a quiet week some may be out of date for a few minutes. A job that could not be checked for 3 days is removed.
 
 ## Check the live site
 
 - `/healthz` answers `ok`.
-- `/` shows jobs, and their closing dates are in the future.
-- `/jobs?q=acountant` shows results for "accountant".
+- `/` shows real jobs, and their closing dates are in the future.
+- One job page names Himalayas, and its Apply button opens the same job there.
+- `/jobs?category=technology&place=GH` shows only technology jobs open to people in Ghana.
+- No page says that jobs are invented.
 - The page headers include `X-Robots-Tag: noindex, nofollow`.
 - Measure the speed of `/`, `/jobs` and one job page with Lighthouse on its phone settings, five times each, once the site is awake. Record the middle result in `docs/measurements.md`.
 
@@ -48,6 +51,32 @@ Do this only when the launch list in `PLAN.md` says so. All steps are **yours**,
 5. Register with Gmail, Outlook and Yahoo addresses, and check that no email lands in spam.
 
 If the secret or an email setting is missing, the new version does not start and its log says which one. `/healthz` fails, so Render keeps the previous version running. Changing `BETTER_AUTH_SECRET` later signs everyone out, and emails that are waiting at that moment are lost.
+
+## Opening applications
+
+Do this only after stages 8 and 9 are finished and the company area works. All steps are **yours**.
+
+1. Make a private bucket in Neon Object Storage, or another service that speaks S3. Make a key that can reach only that bucket.
+2. Open a Scanii account and make a key.
+3. In Render, add:
+
+| Setting | Value |
+|---|---|
+| `FILES_ADDRESS` | The address of the storage, without the bucket name |
+| `FILES_BUCKET`, `FILES_REGION` | The name of the bucket and its region |
+| `FILES_KEY`, `FILES_SECRET` | The key for that bucket |
+| `SCANII_ADDRESS` | Its address in the EU, `https://api-eu1.scanii.com` |
+| `SCANII_KEY`, `SCANII_SECRET` | The key from Scanii |
+| `APPLICATIONS` | `on`, last of all |
+
+4. Apply to a test job with your own CV, then with the [standard test virus](https://www.eicar.org/download-anti-malware-testfile/). The first must be accepted and the second refused.
+5. Open the bucket address of a stored file without signing in. It must be refused.
+
+Without storage or a scanner, the site refuses to start with `APPLICATIONS` on.
+
+## Stopping the outside jobs
+
+Set `OUTSIDE_JOBS` to `off` in Render. No new jobs are read. Those already shown disappear as they close.
 
 ## Things to watch
 

@@ -19,6 +19,7 @@ const job = {
   workplace: "on_site",
   city: "Leeds",
   country: "GB",
+  remoteCountries: [],
   hours: "part_time",
   closesAt: new Date("2027-01-15T00:00:00Z"),
   publishedAt: new Date("2026-12-20T09:00:00Z"),
@@ -45,14 +46,24 @@ it("has every field Google asks for", () => {
 
 it("says where remote applicants may live, and gives no office", () => {
   const posting = jobPosting(
-    { ...job, workplace: "remote", city: null },
+    {
+      ...job,
+      workplace: "remote",
+      city: null,
+      country: null,
+      remoteCountries: ["GB", "GH"],
+    },
     company,
   );
   expect(posting).toMatchObject({
     jobLocationType: "TELECOMMUTE",
-    applicantLocationRequirements: { name: "GB" },
+    applicantLocationRequirements: [{ name: "GB" }, { name: "GH" }],
   });
   expect(posting).not.toHaveProperty("jobLocation");
+});
+
+it("is never made for a job from another site, which forbids it", () => {
+  expect(jobPosting({ ...job, source: "himalayas" }, company)).toBeNull();
 });
 
 it("is left out once the job has closed", () => {

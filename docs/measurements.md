@@ -11,7 +11,9 @@
 
 **What changed:** counting the filters read every matching job again for each group of filters. Now jobs that agree on every filter are folded into one row with a count, and the groups add up those rows.
 
-**Limits:** other programs were running, including a short background command during the first run, so small differences mean little. The live database is smaller and slower than this laptop, and holds about 120 jobs.
+**After adding categories and kinds of remote work:** 14 searches, 10 times each. Half took 38 ms or less, and 95 of 100 took 86 ms or less. The target is still met.
+
+**Limits:** other programs were running, including a short background command during the first run, so small differences mean little. The live database is smaller and slower than this laptop, and holds fewer jobs.
 
 ## The finished build under load, 25 December 2026
 

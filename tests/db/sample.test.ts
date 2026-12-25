@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { buildSample, loadSample } from "../../sample/load";
+import { buildSample, loadSample, removeSample } from "../../sample/load";
 import { countOpenJobs } from "@/db/search";
-import { jobs } from "@/db/schema";
+import { companies, jobs } from "@/db/schema";
 import { freshDatabase } from "../databases";
 
 let { db, pool } = {} as Awaited<ReturnType<typeof freshDatabase>>;
@@ -23,4 +23,22 @@ it("can be loaded again to move the dates forward, without copies", async () => 
   await loadSample(db, new Date());
   expect(await countOpenJobs(db)).toBe(114);
   expect(await db.$count(jobs)).toBe(120);
+});
+
+it("can be taken away without touching a real company", async () => {
+  await loadSample(db, new Date());
+  await db.insert(companies).values({
+    slug: "real",
+    name: "Real",
+    industry: "",
+    tagline: "",
+    about: "",
+    teamSize: "",
+    city: "",
+    country: "GH",
+  });
+  expect(await removeSample(db)).toBe(12);
+  expect(await db.$count(jobs)).toBe(0);
+  expect(await db.$count(companies)).toBe(1);
+  expect(await removeSample(db)).toBe(0);
 });

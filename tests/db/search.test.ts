@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadSample } from "../../sample/load";
 import { countOpenJobs, searchJobs, waysOut } from "@/db/search";
 import { companies, jobs } from "@/db/schema";
-import { readFilters } from "@/lib/filters";
+import { categories, kindsOf } from "@/lib/categories";
+import { readFilters, WORKPLACES } from "@/lib/filters";
 import { freshDatabase } from "../databases";
 
 let { db, pool } = {} as Awaited<ReturnType<typeof freshDatabase>>;
@@ -120,11 +121,28 @@ describe("finding the right jobs", () => {
   });
 });
 
+const tech = /Developer|Engineer|^IT |Test/;
+
 describe("filters", () => {
   it.each<[Values, (job: Awaited<ReturnType<typeof everyJob>>[0]) => boolean]>([
     [{ hours: "part_time" }, (job) => job.hours === "part_time"],
-    [{ remote: "1" }, (job) => job.workplace === "remote"],
-    [{ place: "GB" }, (job) => job.country === "GB"],
+    [{ work: "remote" }, (job) => job.workplace === "remote"],
+    [{ work: "remote_worldwide" }, (job) => /worldwide/.test(job.workplace!)],
+    [{ remote: "1" }, (job) => job.workplace!.startsWith("remote")],
+    [{ work: ["on_site", "hybrid"] }, (job) => job.city !== null],
+    [
+      { place: "GB" },
+      (job) =>
+        job.country === "GB" ||
+        job.remoteCountries.includes("GB") ||
+        job.workplace === "remote_worldwide",
+    ],
+    [
+      { category: "hospitality" as string, kind: "x" },
+      () => true, // Not a category, so it is ignored.
+    ],
+    [{ category: "technology" }, (job) => tech.test(job.title)],
+    [{ kind: "it_support" }, (job) => /^IT /.test(job.title)],
     [{ place: "GB:Leeds" }, (job) => job.city === "Leeds"],
     [
       { pay: "GBP-year", from: "40000" },
@@ -157,7 +175,9 @@ describe("the number beside each choice", () => {
     { q: "accountant" },
     { place: "GB", hours: "full_time" },
     { level: ["mid", "senior"], posted: "14" },
-    { pay: "GBP-year", from: "30000", remote: "1" },
+    { pay: "GBP-year", from: "30000", work: "remote_worldwide" },
+    { category: "technology", kind: "web", place: "GB" },
+    { category: "finance", work: ["hybrid", "remote"] },
   ])("is true for %j", async (values) => {
     const { choices } = await search(values);
     const total = async (extra: Values) =>
@@ -179,8 +199,18 @@ describe("the number beside each choice", () => {
       expect(await total({ posted: value }), value).toBe(
         choices.counts[`posted:${value}`],
       );
-    expect(await total({ remote: "1" })).toBe(
-      choices.counts["remote:remote"] ?? 0,
+    for (const value of WORKPLACES)
+      expect(await total({ work: value }), value).toBe(
+        choices.counts[`work:${value}`] ?? 0,
+      );
+    for (const { value: category } of categories)
+      for (const { value: kind } of kindsOf(category))
+        if (choices.counts[`category:${kind}`])
+          expect(await total({ category, kind }), kind).toBe(
+            choices.counts[`category:${kind}`],
+          );
+    expect(await total({ place: "AQ" }), "a country nobody names").toBe(
+      choices.worldwide,
     );
     for (const { country, city, jobs: promised } of choices.places)
       expect(

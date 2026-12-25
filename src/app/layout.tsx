@@ -14,8 +14,7 @@ const heading = Young_Serif({
 
 export const metadata: Metadata = {
   title: { default: "Plainrole", template: "%s | Plainrole" },
-  description:
-    "A demonstration job site where every job shows its pay, place, hours and closing date first.",
+  description: "Jobs that show their pay, place, hours and closing date first.",
   robots: { index: false, follow: false },
 };
 
@@ -31,9 +30,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         <header>
-          <p className="notice">
-            This is a demonstration. The companies and jobs are invented.
-          </p>
           <div className="site-header">
             <Link className="brand" href="/">
               Plainrole
@@ -49,7 +45,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="site-footer">
-          <p>Plainrole is a portfolio project. Nobody can get a job here.</p>
+          <p>
+            Jobs marked Himalayas come from{" "}
+            <a href="https://himalayas.app">himalayas.app</a>, and you apply
+            there. We check once a day that they are still open.
+          </p>
         </footer>
       </body>
     </html>

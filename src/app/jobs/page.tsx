@@ -13,6 +13,7 @@ import {
   type Filters,
   type Part,
 } from "@/lib/filters";
+import { CATEGORIES, findKind } from "@/lib/categories";
 import {
   closingSoon,
   contractLabel,
@@ -21,6 +22,7 @@ import {
   levelLabel,
   postedLabel,
   readPage,
+  workplaceLabel,
 } from "@/lib/format";
 
 const placeName = (filters: Filters) =>
@@ -35,7 +37,8 @@ export async function generateMetadata({
   const place = placeName(filters);
   return {
     title: [
-      filters.words ? `Jobs for "${filters.words}"` : "Jobs",
+      filters.category ? `${CATEGORIES[filters.category].label} jobs` : "Jobs",
+      filters.words && ` for "${filters.words}"`,
       place && ` in ${place}`,
       page && page > 1 && `, page ${page}`,
     ]
@@ -51,8 +54,12 @@ function partName(filters: Filters, part: Part): string {
       return `the words "${filters.words}"`;
     case "place":
       return placeName(filters)!;
-    case "remote":
-      return "Remote";
+    case "category":
+      return filters.kinds.length
+        ? filters.kinds.map((kind) => findKind(kind)!.label).join(" or ")
+        : CATEGORIES[filters.category!].label;
+    case "work":
+      return filters.work.map((value) => workplaceLabel[value]).join(" or ");
     case "hours":
       return filters.hours.map((value) => hoursLabel[value!]).join(" or ");
     case "contract":

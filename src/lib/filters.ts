@@ -1,13 +1,17 @@
 import type { Job } from "@/db/schema";
+import { findKind, isCategory, kindsOf, type Category } from "./categories";
 
 /** Everything a visitor can ask of the job list. It lives in the address. */
 export type Filters = {
   words: string;
   country: string | null;
   city: string | null;
-  remote: boolean;
+  work: (typeof WORKPLACES)[number][];
+  category: Category | null;
+  /** Kinds within the category. None means all of them. */
+  kinds: string[];
   hours: Job["hours"][];
-  contract: Job["contract"][];
+  contract: (typeof CONTRACTS)[number][];
   level: Job["level"][];
   /** Currency and period together, because pay is never converted. */
   pay: { currency: string; period: NonNullable<Job["payPeriod"]> } | null;
@@ -17,7 +21,19 @@ export type Filters = {
 };
 
 export const HOURS = ["full_time", "part_time"] as const;
-export const CONTRACTS = ["permanent", "fixed_term", "temporary"] as const;
+export const CONTRACTS = [
+  "permanent",
+  "fixed_term",
+  "temporary",
+  "contractor",
+  "internship",
+] as const;
+export const WORKPLACES = [
+  "on_site",
+  "hybrid",
+  "remote",
+  "remote_worldwide",
+] as const;
 export const LEVELS = ["entry", "mid", "senior", "lead"] as const;
 export const PERIODS = ["hour", "month", "year"] as const;
 export const POSTED = [1, 7, 14] as const;
@@ -49,11 +65,27 @@ export function readFilters(values: Values): Filters {
   const from = all(values.from)[0] ?? "";
   const posted = Number(all(values.posted)[0]);
   const sort = known(values.sort, SORTS)[0];
+  const given = all(values.category)[0] ?? "";
+  // A link can name only a kind. Its category follows from it.
+  const category = isCategory(given)
+    ? given
+    : (findKind(all(values.kind)[0] ?? "")?.category ?? null);
+  // "remote=1" is in links from before remote jobs were split in two.
+  const work = all(values.remote).includes("1")
+    ? [...all(values.work), "remote", "remote_worldwide"]
+    : values.work;
   return {
     words,
     country: place?.[1] ?? null,
     city: place?.[2] ?? null,
-    remote: all(values.remote)[0] === "1",
+    work: known(work, WORKPLACES),
+    category,
+    kinds: category
+      ? known(
+          values.kind,
+          kindsOf(category).map(({ value }) => value),
+        )
+      : [],
     hours: known(values.hours, HOURS),
     contract: known(values.contract, CONTRACTS),
     level: known(values.level, LEVELS),
@@ -77,7 +109,9 @@ export function jobsAddress(filters: Filters, page = 1): string {
       "place",
       filters.city ? `${filters.country}:${filters.city}` : filters.country,
     );
-  if (filters.remote) query.set("remote", "1");
+  if (filters.category) query.set("category", filters.category);
+  for (const value of filters.kinds) query.append("kind", value);
+  for (const value of filters.work) query.append("work", value);
   for (const value of filters.hours) query.append("hours", value!);
   for (const value of filters.contract) query.append("contract", value);
   for (const value of filters.level) query.append("level", value);
@@ -97,7 +131,8 @@ export function jobsAddress(filters: Filters, page = 1): string {
 export const PARTS = [
   "words",
   "place",
-  "remote",
+  "category",
+  "work",
   "hours",
   "contract",
   "level",
@@ -109,7 +144,8 @@ export type Part = (typeof PARTS)[number];
 const empty: Record<Part, Partial<Filters>> = {
   words: { words: "", sort: "newest" },
   place: { country: null, city: null },
-  remote: { remote: false },
+  category: { category: null, kinds: [] },
+  work: { work: [] },
   hours: { hours: [] },
   contract: { contract: [] },
   level: { level: [] },

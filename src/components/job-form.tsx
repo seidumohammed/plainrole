@@ -3,8 +3,15 @@
 import { useEffect } from "react";
 import { saveJobAction } from "@/app/company/actions";
 import type { Job } from "@/db/schema";
-import { CONTRACTS, HOURS, LEVELS, PERIODS } from "@/lib/filters";
-import { contractLabel, hoursLabel, levelLabel, perPeriod } from "@/lib/format";
+import { kindOptions } from "@/lib/categories";
+import { CONTRACTS, HOURS, LEVELS, PERIODS, WORKPLACES } from "@/lib/filters";
+import {
+  contractLabel,
+  hoursLabel,
+  levelLabel,
+  perPeriod,
+  workplaceLabel,
+} from "@/lib/format";
 import type { Option } from "@/lib/places";
 import { ActionForm, LongField, SelectField, TextField } from "./form";
 
@@ -12,12 +19,6 @@ const options = <T extends string>(
   values: readonly T[],
   labels: Record<T, string>,
 ): Option[] => values.map((value) => ({ value, label: labels[value] }));
-
-const workplaceLabel = {
-  on_site: "At the workplace",
-  hybrid: "Partly remote",
-  remote: "Remote",
-};
 
 export function JobForm({
   id,
@@ -64,6 +65,13 @@ export function JobForm({
                 label="Summary"
                 hint="One or two sentences, up to 500 characters."
                 rows={3}
+              />
+              <SelectField
+                {...field("kind")}
+                label="Kind of work"
+                hint="People use this to find the job."
+                empty="Choose"
+                options={kindOptions}
               />
               <div className="pair">
                 <SelectField
@@ -112,10 +120,7 @@ export function JobForm({
                   {...field("workplace")}
                   label="Where the work happens"
                   empty="Choose"
-                  options={options(
-                    ["on_site", "hybrid", "remote"] as const,
-                    workplaceLabel,
-                  )}
+                  options={options(WORKPLACES, workplaceLabel)}
                 />
                 <SelectField
                   {...field("hours")}
@@ -126,11 +131,12 @@ export function JobForm({
                 <TextField
                   {...field("city")}
                   label="City"
-                  hint="Not needed for a remote job."
+                  hint="Leave empty for a remote job."
                 />
                 <SelectField
                   {...field("country")}
                   label="Country"
+                  hint="Leave empty for a remote job."
                   empty="Choose"
                   options={countries}
                 />
@@ -148,6 +154,12 @@ export function JobForm({
                   options={timeZones}
                 />
               </div>
+              <LongField
+                {...field("remoteCountries")}
+                label="Countries a remote worker can live in"
+                hint="One on each line, such as Ghana. Only for “Remote, in some countries”."
+                rows={3}
+              />
             </fieldset>
 
             <fieldset>
@@ -180,6 +192,12 @@ export function JobForm({
                 {...field("skills")}
                 label="Skills"
                 hint="Separate them with commas. Search uses these."
+              />
+              <LongField
+                {...field("questions")}
+                label="Questions for applicants"
+                hint="One on each line, up to 5. You get their CV as well, so you can leave this empty. Do not ask about health, religion, family or ethnic group."
+                rows={3}
               />
             </fieldset>
 

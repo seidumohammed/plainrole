@@ -1,4 +1,4 @@
-# Render reads this file to create the live demo. The database is on Neon.
+# Render reads this file to create the live site. The database is on Neon.
 services:
   - type: web
     name: plainrole
@@ -11,5 +11,5 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # Render asks for this once. Paste the Neon address there.
-      - key: SAMPLE_DATA
-        value: "true"
+      - key: OUTSIDE_JOBS
+        value: himalayas # Real remote jobs, read once a day.

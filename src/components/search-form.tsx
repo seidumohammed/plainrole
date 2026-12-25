@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Choices } from "@/db/search";
+import { categories, kindsOf, type Category } from "@/lib/categories";
 import {
   CONTRACTS,
   HOURS,
@@ -19,6 +20,7 @@ import {
   readFilters,
   usedParts,
   without,
+  WORKPLACES,
   type Filters,
 } from "@/lib/filters";
 import {
@@ -28,6 +30,7 @@ import {
   levelLabel,
   perPeriod,
   postedLabel,
+  workplaceLabel,
 } from "@/lib/format";
 
 /** A text box that also follows the address, such as after "Back". */
@@ -98,7 +101,7 @@ export function SearchForm({
     value: string,
     label: string,
     ticked: boolean,
-    key = `${name}:${value}`,
+    group = name,
   ) => (
     <label className="choice" key={value}>
       <input
@@ -109,10 +112,15 @@ export function SearchForm({
         onChange={choose}
       />
       <span>{label}</span>
-      <Found jobs={choices.counts[key] ?? 0} />
+      <Found jobs={choices.counts[`${group}:${value}`] ?? 0} />
     </label>
   );
 
+  const inCategory = (category: Category) =>
+    kindsOf(category).reduce(
+      (sum, { value }) => sum + (choices.counts[`category:${value}`] ?? 0),
+      0,
+    );
   const place = shown.country
     ? shown.city
       ? `${shown.country}:${shown.city}`
@@ -168,21 +176,31 @@ export function SearchForm({
             <option value="">Anywhere</option>
             {place && !placeListed && (
               <option value={place}>
-                {shown.city ?? countryName(shown.country!)} (0)
+                {shown.city ?? countryName(shown.country!)} (
+                {shown.city ? 0 : choices.worldwide})
               </option>
             )}
-            {countries.map(({ country, name, jobs }) => (
-              <optgroup key={country} label={name}>
-                <option value={country}>
-                  All of {name} ({jobs})
+            {countries.map(({ country, name, jobs }) =>
+              cities(country).length === 0 ? (
+                <option key={country} value={country}>
+                  {name} ({jobs})
                 </option>
-                {cities(country).map((option) => (
-                  <option key={option.city} value={`${country}:${option.city}`}>
-                    {option.city} ({option.jobs})
+              ) : (
+                <optgroup key={country} label={name}>
+                  <option value={country}>
+                    All of {name} ({jobs})
                   </option>
-                ))}
-              </optgroup>
-            ))}
+                  {cities(country).map((option) => (
+                    <option
+                      key={option.city}
+                      value={`${country}:${option.city}`}
+                    >
+                      {option.city} ({option.jobs})
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+            )}
           </select>
         </label>
         <button className="button">Search</button>
@@ -209,6 +227,47 @@ export function SearchForm({
                 </Link>
               </p>
             )}
+            <Group title="Kind of work">
+              <label className="field">
+                <span>Category</span>
+                <select
+                  name="category"
+                  value={shown.category ?? ""}
+                  onChange={choose}
+                >
+                  <option value="">All</option>
+                  {categories.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label} ({inCategory(value)})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {shown.category &&
+                kindsOf(shown.category).map(({ value, label }) =>
+                  tick(
+                    "kind",
+                    value,
+                    label,
+                    shown.kinds.includes(value),
+                    "category",
+                  ),
+                )}
+            </Group>
+            <Group title="Where you work">
+              {WORKPLACES.map((value) =>
+                tick(
+                  "work",
+                  value,
+                  workplaceLabel[value],
+                  shown.work.includes(value),
+                ),
+              )}
+              <p className="quiet hint">
+                Choosing a country above also finds remote jobs that are open to
+                people there.
+              </p>
+            </Group>
             <Group title="Hours">
               {HOURS.map((value) =>
                 tick(
@@ -218,9 +277,6 @@ export function SearchForm({
                   shown.hours.includes(value),
                 ),
               )}
-            </Group>
-            <Group title="Where you work">
-              {tick("remote", "1", "Remote", shown.remote, "remote:remote")}
             </Group>
             <Group title="Pay">
               <label className="field">

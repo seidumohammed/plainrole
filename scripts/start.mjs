@@ -4,6 +4,6 @@ import { resolve } from "node:path";
 process.env.HOSTNAME = "localhost";
 process.env.PORT ??= "5690";
 // The server changes to its own folder, so give the whole path.
-if (process.env.MAIL_FOLDER)
-  process.env.MAIL_FOLDER = resolve(process.env.MAIL_FOLDER);
+for (const name of ["MAIL_FOLDER", "FILES_FOLDER"])
+  if (process.env[name]) process.env[name] = resolve(process.env[name]);
 await import("../.next/standalone/server.js");

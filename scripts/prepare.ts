@@ -1,11 +1,10 @@
 /**
- * Runs before the live site starts. It updates the database and, on the
- * demonstration site, moves the sample dates forward. The free server restarts
- * whenever it wakes, so the closing dates stay in the future.
+ * Runs before the live site starts. It updates the database, and takes away the
+ * invented jobs of the time when the site was a demonstration.
  */
 import { setTimeout as wait } from "node:timers/promises";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { loadSample } from "../sample/load";
+import { removeSample } from "../sample/load";
 import { connect } from "../src/db/client";
 
 async function prepare() {
@@ -24,10 +23,8 @@ async function prepare() {
       }
     }
     await migrate(db, { migrationsFolder: "drizzle" });
-    if (process.env.SAMPLE_DATA === "true") {
-      const { jobs } = await loadSample(db, new Date());
-      console.log(`Refreshed ${jobs} sample jobs`);
-    }
+    const removed = await removeSample(db);
+    if (removed) console.log(`Removed ${removed} invented companies`);
   } finally {
     await pool.end();
   }

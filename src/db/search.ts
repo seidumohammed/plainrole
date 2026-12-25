@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { kindsOf } from "@/lib/categories";
 import { POSTED, usedParts, type Filters, type Part } from "@/lib/filters";
 import { smallUnits } from "@/lib/format";
 import type { Database } from "./client";
@@ -71,11 +72,21 @@ function conditions(filters: Filters, words: Words | null) {
   const used: Partial<Record<Part, SQL>> = {};
   if (words) used.words = sql`${jobs.search} @@ ${words.query}::tsquery`;
   if (filters.country)
-    used.place = and(
-      eq(jobs.country, filters.country),
-      filters.city ? eq(jobs.city, filters.city) : undefined,
+    used.place = filters.city
+      ? and(eq(jobs.country, filters.country), eq(jobs.city, filters.city))
+      : // Somebody in Ghana can do every remote job that is open to Ghana.
+        sql`(${jobs.country} = ${filters.country}
+          or ${jobs.remoteCountries} @> array[${filters.country}]::text[]
+          or ${jobs.workplace} = 'remote_worldwide')`;
+  if (filters.category)
+    used.category = oneOf(
+      sql`${jobs.kind}`,
+      filters.kinds.length
+        ? filters.kinds
+        : kindsOf(filters.category).map(({ value }) => value),
     );
-  if (filters.remote) used.remote = eq(jobs.workplace, "remote");
+  if (filters.work.length)
+    used.work = oneOf(sql`${jobs.workplace}`, filters.work);
   if (filters.hours.length)
     used.hours = oneOf(sql`${jobs.hours}`, filters.hours);
   if (filters.contract.length)
@@ -115,7 +126,7 @@ export function findJobs(
   return db
     .select(listed)
     .from(jobs)
-    .innerJoin(companies, eq(companies.id, jobs.companyId))
+    .leftJoin(companies, eq(companies.id, jobs.companyId))
     .where(and(isOpen, ...Object.values(conditions(filters, words))))
     .orderBy(...order)
     .limit(size)
@@ -133,7 +144,9 @@ export type Choices = {
   total: number;
   /** Jobs left for each choice, such as counts["hours:part_time"]. */
   counts: Record<string, number>;
+  /** A country includes the remote jobs that are open to it. */
   places: { country: string; city: string | null; jobs: number }[];
+  worldwide: number;
   pay: { currency: string; period: string; jobs: number }[];
 };
 
@@ -175,7 +188,7 @@ export async function countChoices(
         ${jobs.publishedAt} > now() - make_interval(days => ${days}::int)
           as ${sql.identifier(`last_${days}`)}`,
   );
-  const columns = 8 + POSTED.length + parts.length;
+  const columns = 10 + POSTED.length + parts.length;
   const eachColumn = sql.raw(
     Array.from({ length: columns }, (_, n) => n + 1).join(", "),
   );
@@ -190,7 +203,7 @@ export async function countChoices(
     with matching as materialized (
       select ${jobs.hours}, ${jobs.contract}, ${jobs.level},
         ${jobs.workplace}, ${jobs.country}, ${jobs.city}, ${jobs.currency},
-        ${jobs.payPeriod}
+        ${jobs.payPeriod}, ${jobs.kind}, ${jobs.remoteCountries}
         ${sql.join([...recent, ...flags], sql``)}, count(*) as jobs
       from ${jobs} where ${isOpen} ${text ? sql`and ${text}` : sql``}
       group by ${eachColumn}
@@ -198,26 +211,42 @@ export async function countChoices(
     ${group("hours", "hours")}
     union all ${group("contract", "contract")}
     union all ${group("level", "level")}
-    union all ${group("remote", "workplace")}
+    union all ${group("work", "workplace")}
+    union all ${group("category", "kind")}
     union all select 'place', country, city, sum(jobs)::int
-      from matching where ${allBut("place")}
-      group by grouping sets ((country), (country, city))
-      having grouping(city) = 1 or city is not null
+      from matching where ${allBut("place")} and city is not null
+      group by country, city
+    union all select 'place', place, null, sum(jobs)::int
+      from matching cross join lateral unnest(
+        case when country is null then remote_countries else array[country::text] end
+      ) as place
+      where ${allBut("place")} group by place
+    union all select 'worldwide', '', null, coalesce(sum(jobs), 0)::int
+      from matching where ${allBut("place")} and workplace = 'remote_worldwide'
     union all select 'pay', currency, pay_period::text, sum(jobs)::int
       from matching where ${allBut("pay")} group by currency, pay_period
     union all ${sql.join(posted, sql` union all `)}
     union all select 'total', '', null, coalesce(sum(jobs), 0)::int
       from matching where ${allBut()}`);
 
-  const choices: Choices = { total: 0, counts: {}, places: [], pay: [] };
+  const choices: Choices = {
+    total: 0,
+    counts: {},
+    places: [],
+    worldwide: 0,
+    pay: [],
+  };
   for (const { part, value, detail, jobs: found } of rows) {
     if (part === "total") choices.total = found;
+    else if (part === "worldwide") choices.worldwide = found;
     else if (part === "place")
       choices.places.push({ country: value, city: detail, jobs: found });
     else if (part === "pay")
       choices.pay.push({ currency: value, period: detail!, jobs: found });
     else choices.counts[`${part}:${value}`] = found;
   }
+  for (const place of choices.places)
+    if (!place.city) place.jobs += choices.worldwide;
   return choices;
 }
 

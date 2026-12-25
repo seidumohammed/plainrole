@@ -116,3 +116,74 @@ export const invitationMessage = (
       "If you do not know this company, do nothing.",
     ],
   });
+
+/** Every email to an applicant ends with this, because scams copy job sites. */
+const warning =
+  "Nobody at Plainrole will ask you for money, bank details or identity documents.";
+
+const forJob = (title: string, company: string) =>
+  `${oneLine(title)} at ${oneLine(company)}`;
+
+export const confirmApplicationMessage = (
+  title: string,
+  company: string,
+  link: string,
+) =>
+  write({
+    subject: `Confirm your application: ${oneLine(title)}`,
+    lines: [
+      `Somebody used this email address to apply for ${forJob(title, company)}. If it was you, confirm it. The company cannot see your application before you do.`,
+    ],
+    button: { label: "Check and confirm", link },
+    after: [
+      "The link works for 24 hours.",
+      "If it was not you, do nothing. What was sent is deleted after 24 hours.",
+      warning,
+    ],
+  });
+
+/** Sent when somebody applies again. The page itself does not say so. */
+export const alreadyAppliedMessage = (
+  title: string,
+  company: string,
+  link: string,
+) =>
+  write({
+    subject: `You have already applied: ${oneLine(title)}`,
+    lines: [
+      `You applied for ${forJob(title, company)} before, and that application still stands. What was sent this time is not kept.`,
+    ],
+    button: { label: "See your application", link },
+    after: [warning],
+  });
+
+export const applicationReceivedMessage = (
+  title: string,
+  company: string,
+  link: string,
+) =>
+  write({
+    subject: `Application sent: ${oneLine(title)}`,
+    lines: [
+      `You have applied for ${forJob(title, company)}.`,
+      "We now check your CV for viruses. We will write to you if there is a problem with it.",
+      "Keep this email. Its link is private, and it is the way back to your application.",
+    ],
+    button: { label: "See your application", link },
+    after: [warning],
+  });
+
+export const cvRefusedMessage = (
+  title: string,
+  company: string,
+  link: string,
+) =>
+  write({
+    subject: `Please send your CV again: ${oneLine(title)}`,
+    lines: [
+      `The CV you sent for ${forJob(title, company)} did not pass our virus check, so we deleted it. The company has not seen it.`,
+      "Your application still stands, but it needs a CV. Save yours again as a new PDF, or send it from another device.",
+    ],
+    button: { label: "Send another CV", link },
+    after: [warning],
+  });

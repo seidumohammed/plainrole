@@ -6,6 +6,7 @@
 import { and, asc, count, eq, gt, lt, ne, notExists, sql } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { emails, members, users, type EmailKind } from "@/db/schema";
+import { LEASE_MINUTES, waitAfter } from "@/lib/worker";
 import type { Message } from "./messages";
 import { seal, unseal } from "./seal";
 
@@ -26,13 +27,22 @@ const HOURS_TO_TRY: Record<EmailKind, number> = {
   reset_password: 0.75,
   password_changed: 20,
   invitation: 20,
+  confirm_application: 12,
+  already_applied: 12,
+  application_received: 20,
+  cv_refused: 20,
 };
 
 /** So nobody can fill a stranger's inbox. Their earlier emails still work. */
 const MOST_IN_AN_HOUR = 5;
-
-/** Longer than sending can take. After this, a crash is assumed. */
-const LEASE_MINUTES = 2;
+/** Somebody looking for work may apply for many jobs in one evening. */
+const MOST_APPLICATIONS = 15;
+const aboutApplying: EmailKind[] = [
+  "confirm_application",
+  "already_applied",
+  "application_received",
+  "cv_refused",
+];
 
 const KEEP_DAYS = 30;
 const UNCONFIRMED_DAYS = 7;
@@ -55,7 +65,10 @@ export async function addEmail(
         gt(emails.createdAt, sql`now() - interval '1 hour'`),
       ),
     );
-  if (recent!.total >= MOST_IN_AN_HOUR) return null;
+  const most = aboutApplying.includes(kind)
+    ? MOST_APPLICATIONS
+    : MOST_IN_AN_HOUR;
+  if (recent!.total >= most) return null;
   const id = crypto.randomUUID();
   await work.insert(emails).values({
     id,
@@ -143,10 +156,6 @@ export async function finishEmail(
     })
     .where(stillWaiting(id));
 }
-
-/** Waits 30 seconds, then 2, 8 and 32 minutes, then an hour each time. */
-export const waitAfter = (attempts: number) =>
-  Math.min(30 * 4 ** (attempts - 1), 3600);
 
 export async function tryLater(
   db: Database,

@@ -1,6 +1,6 @@
 # Plainrole: job site and hiring tool
 
-**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 4 are built. The first two are live at https://plainrole.onrender.com with invented jobs and a notice that says so. The company area and its emails are built but not published yet, and stay switched off there until launch.
+**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 5 are built. The live site at https://plainrole.onrender.com still runs an older version with invented jobs. The next release replaces them with real remote jobs. The company area and applying stay switched off there until launch.
 
 Plainrole is a job site and hiring tool for real companies and real applicants. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 
@@ -11,14 +11,16 @@ The first plan was a demonstration with invented companies. The aim is now a sit
 | Before | Now |
 |---|---|
 | Invented companies and jobs | Real ones. Invented data stays on our own computers, for tests |
-| A notice on every page, and hidden from search engines | Both go at launch, together with the invented jobs |
+| A notice on every page, and hidden from search engines | The notice goes with the invented jobs, now. Search engines are let in at launch |
 | One-click demo with sample CVs | Dropped |
 | No email sent | Real email, so accounts can be confirmed and passwords reset |
 | Nobody checks who posts | A person approves each new company before its first job is public |
 | Privacy near the end | Privacy is finished before the first real applicant |
 | Free hosting that sleeps | Paid hosting that stays awake, with backups that have been tested |
 
-**One rule until launch:** invented jobs and the notice go together. The site never shows an invented job without saying so, because someone could spend an evening applying for it.
+**One rule:** the live site never shows an invented job, because someone could spend an evening applying for it. It removes any that it finds when it starts.
+
+**Real jobs before launch:** you asked for real jobs and real applying. Real remote jobs come from Himalayas, whose [terms](https://himalayas.app/terms) allow other sites to show them, and people apply there. The site needs no CVs for that. Our own application form is for companies that post here, and opens at launch.
 
 ## Who uses it
 
@@ -108,11 +110,12 @@ A wrong or repeated rejection email hurts a real person, so automation has limit
 | Background work | A table of waiting work in PostgreSQL and a small worker | No Redis to host. The webhook project will show Redis and queues |
 | Email | A mail provider's web API, behind one small interface | Render's free servers block the usual mail ports |
 | Tests | Vitest for rules, Playwright for the browser, a real PostgreSQL for both | Permission and search tests mean little against a fake database |
-| Virus scan | Chosen in stage 5, see below | It costs either memory or privacy |
+| Virus scan | Scanii, a scanning service in the EU | It needs no extra memory. Each CV is sent to it, see below |
+| Outside jobs | The public Himalayas API | Free, no key, and its terms allow this use |
 | Hosting | One Docker image on Render, Neon in Frankfurt | Works today. Moves to paid plans at launch |
 | Error alerts | Chosen in stage 10 | Someone must know when the site breaks. Personal details are removed first |
 
-**The virus scan is a real decision.** ClamAV is free and keeps CVs on our own server, but its makers recommend 3 GB of memory or more. On Render that means a 4 GB server, listed at $85 a month. A scanning service costs less to run, but each CV is sent to another company, which the privacy policy must name. Stage 5 compares both before choosing.
+**The virus scan is a real decision.** ClamAV is free and keeps CVs on our own server, but its makers recommend 3 GB of memory or more. On Render that means a 4 GB server, listed at $85 a month. A scanning service costs less to run, but each CV is sent to another company, which the privacy policy must name. Stage 5 compared both and chose a service, [Scanii](https://www.scanii.com/pricing): $49 a month for 1,000 files, or $9.99 on a smaller plan if they accept us. It has an address in the EU and says that it [deletes each file after scanning](https://docs.scanii.com/article/122-security-overview), and keeps the result for up to 400 days. We do not send the file's name. No account exists yet, and it has not been tested with the real service.
 
 On this computer, files are kept in a local folder outside the public site, behind the same rules, because Docker is not available. The real bucket is tested before uploads go live.
 
@@ -128,7 +131,9 @@ On this computer, files are kept in a local folder outside the public site, behi
 
 - Words match the job title most strongly, then the skills, the company and the description.
 - Small spelling mistakes still find results. "Acountant" finds accountants.
-- Filters: place, remote, hours, type of contract, level, pay and date posted. Each choice shows how many jobs it would leave.
+- Filters: kind of work (16 categories, each with narrower kinds), place, where the work happens, hours, type of contract, level, pay and date posted.
+- Where the work happens has four choices: on site, hybrid, remote in named countries, and remote worldwide. Choosing a country also finds remote jobs open to people there.
+- Each choice shows how many jobs it would leave.
 - Places are plain city and country names. There is no map and no distance search.
 - Pay is compared only within one currency and one period. Nothing is converted, because a guessed exchange rate would make the filter wrong.
 - The search is part of the page address, so it can be shared, and the back button works.
@@ -157,14 +162,14 @@ Each stage ends with passing tests, a browser check at desktop and phone size, a
 | 2. Search | Search, filters with counts, first live version | Built |
 | 3. Company area | Accounts, roles, invitations, writing, publishing and closing jobs | Built, switched off on the live site |
 | 4. Email and accounts | Confirming addresses, password reset, invitations by email, a reliable list of waiting emails | Built, tested without a real provider |
-| 5. Apply | Application form, private CV upload, virus scan, confirmation, private progress page | The heart of the product |
+| 5. Apply | Application form, private CV upload, virus scan, confirmation, private progress page. Also real jobs, categories and kinds of remote work | Built. Applying is switched off on the live site. Not tested with real storage, scanner or email |
 | 6. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Companies can now use what stage 5 collects |
 | 7. Automatic emails | Templates, delayed sending, undo, interview reminders, job alerts, unsubscribe | Saves recruiters time, safely |
 | 8. Privacy | Withdrawal, a copy of your data, keeping periods, deletion, storage check, account deletion | Must exist before real CVs arrive |
 | 9. Trust and safety | Administrator area, company approval, reporting a job, blocking a company, limits on posting | Job sites attract scams |
 | 10. Launch | Paid hosting, own domain, backups restored as a test, alerts, security review, private trial, then opening | See the launch list |
 
-The invented jobs stay on the live site, with the notice, until stage 10. No real CV is accepted before stages 5, 8 and 9 are finished.
+No real CV is accepted before stages 5, 8 and 9 are finished.
 
 ## Rules that hold in every stage
 
@@ -206,7 +211,7 @@ The site opens only when every line is true.
 1. The licence and registration questions have written answers, and anything required is done.
 2. A lawyer has checked the terms, the privacy policy and the agreement with companies.
 3. Stages 4 to 9 are finished, and their tests pass on GitHub.
-4. The invented companies and jobs are deleted. In the same release the notice goes, and search engines are allowed in. **One setting controls all three**, so they cannot come apart. A test proves it.
+4. No invented company or job is left, and search engines are allowed in. A test proves both.
 5. The site runs on its own domain and on paid plans that do not sleep.
 6. A backup has been restored into an empty database, and the time it took is written down.
 7. Alerts reach a person when the site is down, emails fail or the worker stops.
@@ -226,8 +231,9 @@ Prices were read on 25 December 2026 and are before tax. They can change.
 | Database | Free | About $20 to keep the smallest size awake all month, plus $0.35 for each GB |
 | CV storage | Free up to 5 GB | $0.023 for each GB |
 | Email | Free, up to 100 a day | Free at first. About $20 for up to 50,000 a month |
-| Virus scan | Not needed yet | Unknown. Up to $85 if we run it ourselves |
-| **Total** | **$0** | **About $30 to $50, before the virus scan** |
+| Virus scan | Not needed yet | $49, or $9.99 on the smaller plan |
+| Outside jobs | Free | Free |
+| **Total** | **$0** | **About $40 to $100** |
 
 Not included, because prices were not checked: the domain, the lawyer, and any licence or registration fees. The email prices come from several reviews that agree, not from the provider's own table, so check them before paying.
 
@@ -317,13 +323,13 @@ Other names that were free in the same domain and GitHub check: Tallyrole, Nookh
 
 ## Not planned
 
-Agencies, scoring or ranking applicants, reading CVs automatically, searching inside CVs, a database of candidates open to all companies, chat, video interviews, calendar connections, maps, copying jobs from other sites, several languages and a mobile app. Payment by companies comes after launch, if the trial shows that they would pay.
+Agencies, scoring or ranking applicants, reading CVs automatically, searching inside CVs, a database of candidates open to all companies, chat, video interviews, calendar connections, maps, taking jobs from sites whose rules do not allow it, several languages and a mobile app. Payment by companies comes after launch, if the trial shows that they would pay.
 
 Never planned: invented jobs, reviews or company logos on the live site to make it look busier.
 
 ## Test data
 
-The 12 invented companies and 120 jobs, invented applicants and the 20,000 generated jobs are for tests and for work on our own computers. They use `example.com` addresses. After launch, the live site refuses to load them.
+The 12 invented companies and 120 jobs, invented applicants and the 20,000 generated jobs are for tests and for work on our own computers. They use `example.com` addresses. The live site has no way to load them.
 
 ## Sources
 
@@ -337,6 +343,8 @@ Checked on 24 and 25 December 2026:
 - [Neon prices](https://neon.com/pricing) and [Object Storage](https://neon.com/docs/storage/overview)
 - [Resend prices](https://resend.com/pricing)
 - [ClamAV memory needs](https://docs.clamav.net/)
+- [Himalayas API](https://himalayas.app/api) and [terms](https://himalayas.app/terms)
+- [Scanii prices](https://www.scanii.com/pricing) and [security](https://docs.scanii.com/article/122-security-overview)
 - [Self-hosting Next.js](https://nextjs.org/docs/app/guides/self-hosting)
 
 This plan is not legal advice.

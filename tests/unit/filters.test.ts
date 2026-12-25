@@ -9,7 +9,9 @@ describe("reading the address", () => {
       readFilters({
         q: "  head   chef ",
         place: "GB:Leeds",
-        remote: "1",
+        category: "technology",
+        kind: ["web", "mobile", "nursing"],
+        work: ["remote_worldwide", "remote"],
         hours: ["part_time", "full_time"],
         contract: "permanent",
         level: "lead",
@@ -22,7 +24,9 @@ describe("reading the address", () => {
       words: "head chef",
       country: "GB",
       city: "Leeds",
-      remote: true,
+      category: "technology",
+      kinds: ["web", "mobile"],
+      work: ["remote", "remote_worldwide"],
       hours: ["full_time", "part_time"],
       contract: ["permanent"],
       level: ["lead"],
@@ -44,6 +48,9 @@ describe("reading the address", () => {
     { remote: "yes" },
     { q: "\u0000 \n " },
     { surprise: "1" },
+    { category: "toString" },
+    { kind: "constructor" },
+    { work: "the moon" },
   ])("ignores what it does not understand: %j", (values) => {
     expect(readFilters(values)).toEqual(nothing);
   });
@@ -67,6 +74,25 @@ describe("reading the address", () => {
   });
 });
 
+describe("kinds of work", () => {
+  it("finds the category of a kind that stands alone", () => {
+    expect(readFilters({ kind: "nursing" })).toMatchObject({
+      category: "health",
+      kinds: ["nursing"],
+    });
+  });
+
+  it("drops the kinds of the last category when another is chosen", () => {
+    expect(readFilters({ category: "sales", kind: "web" }).kinds).toEqual([]);
+  });
+
+  it("still understands links from before remote was split", () => {
+    expect(jobsAddress(readFilters({ remote: "1" }))).toBe(
+      "/jobs?work=remote&work=remote_worldwide",
+    );
+  });
+});
+
 describe("writing the address", () => {
   it("is the same however the visitor got there", () => {
     const one = readFilters({ level: ["lead", "entry"], q: "chef" });
@@ -84,6 +110,8 @@ describe("writing the address", () => {
     const filters = readFilters({
       q: 'c++ & "node.js" 100%',
       place: "CA:Montréal",
+      category: "data",
+      work: "hybrid",
       pay: "CAD-year",
       from: "50000",
       sort: "newest",

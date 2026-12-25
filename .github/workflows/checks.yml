@@ -70,11 +70,11 @@ jobs:
         run: |
           docker run -d --name app --network host --memory 512m \
             -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
-            -e SAMPLE_DATA=true plainrole
+            -e OUTSIDE_JOBS=off plainrole
           url=http://127.0.0.1:10000
           for _ in $(seq 60); do curl -sf $url/healthz && break; sleep 1; done
-          curl -sf "$url/jobs?q=acountant" | grep 'accountant</strong>'
-          curl -sf $url/jobs/head-chef-thistledown | grep 'application/ld+json'
+          curl -sf $url/ | grep 'Plainrole'
+          curl -sf "$url/jobs?category=technology&work=remote_worldwide" | grep 'Kind of work'
           test "$(docker exec app id -un)" = node
           # The company area must stay closed until it is switched on.
           curl -sf $url/employers | grep 'company area is not open yet'
@@ -85,12 +85,21 @@ jobs:
           docker run -d --name open --network host --memory 512m \
             -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
             -e PORT=10001 -e SITE_URL=http://127.0.0.1:10001 \
-            -e COMPANY_AREA=on -e MAIL_FOLDER=/tmp/mail \
+            -e COMPANY_AREA=on -e MAIL_FOLDER=/tmp/mail -e OUTSIDE_JOBS=off \
             -e BETTER_AUTH_SECRET=only-for-this-check-and-never-on-a-live-server \
             plainrole
           url=http://127.0.0.1:10001
           for _ in $(seq 60); do curl -sf $url/healthz && break; sleep 1; done
           curl -sf $url/forgot-password | grep 'We will email you a link'
           test "$(curl -s -o /dev/null -w '%{redirect_url}' $url/company)" = $url/sign-in
+      - name: It refuses to take applications without storage and a scanner
+        run: |
+          ! timeout 60 docker run --name refused --network host --memory 512m \
+            -e DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            -e PORT=10002 -e SITE_URL=http://127.0.0.1:10002 -e OUTSIDE_JOBS=off \
+            -e COMPANY_AREA=on -e APPLICATIONS=on -e MAIL_FOLDER=/tmp/mail \
+            -e BETTER_AUTH_SECRET=only-for-this-check-and-never-on-a-live-server \
+            plainrole
+          docker logs refused 2>&1 | grep -i 'scanner\|storage\|bucket'
       - if: always()
-        run: docker logs app; docker logs open
+        run: docker logs app; docker logs open; docker logs refused

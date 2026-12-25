@@ -18,7 +18,13 @@ export function JobItem({
       </h3>
       {showCompany && (
         <p className="quiet">
-          <Link href={`/companies/${job.companySlug}`}>{job.companyName}</Link>
+          {job.companySlug ? (
+            <Link href={`/companies/${job.companySlug}`}>
+              {job.companyName}
+            </Link>
+          ) : (
+            `${job.companyName}, from Himalayas`
+          )}
         </p>
       )}
       <FactLine job={job} soon={soon} />

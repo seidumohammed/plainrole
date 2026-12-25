@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Company, Job } from "@/db/schema";
-import { contractLabel, levelLabel } from "@/lib/format";
+import { findKind } from "@/lib/categories";
+import { contractLabel, countryList, levelLabel } from "@/lib/format";
 import { FactLine } from "./fact-line";
 import { Until } from "./until";
 
@@ -19,7 +20,15 @@ function Points({ title, items }: { title: string; items: string[] }) {
 }
 
 /** A whole job, as visitors see it. The company area shows it as a preview. */
-export function JobArticle({ job, company }: { job: Job; company: Company }) {
+export function JobArticle({
+  job,
+  company,
+  canApply = false,
+}: {
+  job: Job;
+  company: Company;
+  canApply?: boolean;
+}) {
   const zone = job.timeZone.split("/").at(-1)!.replaceAll("_", " ");
   const closed = (
     <p className="closed-note">
@@ -46,6 +55,13 @@ export function JobArticle({ job, company }: { job: Job; company: Company }) {
           <p className="quiet">
             Open until midnight at the end of the closing date, {zone} time.
           </p>
+          {canApply && (
+            <p>
+              <Link className="button" href={`/jobs/${job.slug}/apply`}>
+                Apply for this job
+              </Link>
+            </p>
+          )}
         </Until>
       )}
 
@@ -55,6 +71,7 @@ export function JobArticle({ job, company }: { job: Job; company: Company }) {
           <Points title="What you will do" items={job.duties} />
           <Points title="What you need" items={job.needs} />
           <Points title="What you get" items={job.benefits} />
+          <Points title="What we ask when you apply" items={job.questions} />
         </div>
         <aside aria-label="More about this job">
           <h2>How we decide</h2>
@@ -64,8 +81,24 @@ export function JobArticle({ job, company }: { job: Job; company: Company }) {
             ))}
           </ol>
           <dl className="details">
-            <dt>Contract</dt>
-            <dd>{contractLabel[job.contract]}</dd>
+            {job.kind && (
+              <>
+                <dt>Kind of work</dt>
+                <dd>{findKind(job.kind)?.label}</dd>
+              </>
+            )}
+            {job.remoteCountries.length > 3 && (
+              <>
+                <dt>Who can apply</dt>
+                <dd>People in {countryList(job.remoteCountries)}</dd>
+              </>
+            )}
+            {job.contract && (
+              <>
+                <dt>Contract</dt>
+                <dd>{contractLabel[job.contract]}</dd>
+              </>
+            )}
             <dt>Level</dt>
             <dd>{levelLabel[job.level]}</dd>
             {job.skills.length > 0 && (

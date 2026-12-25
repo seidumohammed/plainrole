@@ -21,7 +21,9 @@ const searches = [
   { place: "GB", hours: "full_time" },
   { place: "GB:Leeds", level: ["mid", "senior"] },
   { pay: "GBP-year", from: "40000", sort: "closing" },
-  { q: "developer", remote: "1", posted: "14" },
+  { q: "developer", work: "remote_worldwide", posted: "14" },
+  { category: "technology", place: "GH" },
+  { category: "technology", kind: ["web", "software"], sort: "closing" },
   { q: "customer service", hours: "part_time" },
   { q: "chef", level: "senior", place: "GB" },
 ];
@@ -32,22 +34,22 @@ await loadSample(db, new Date());
 await db.execute(sql`
   insert into jobs (company_id, slug, status, title, summary, duties, needs,
     benefits, hiring_steps, skills, contract, level, pay_min, pay_max, currency,
-    pay_period, workplace, city, country, hours, closes_on, time_zone,
-    published_at)
+    pay_period, kind, workplace, remote_countries, city, country, hours,
+    closes_on, time_zone, published_at)
   select company_id, slug || '-' || n, status, title, summary, duties, needs,
     benefits, hiring_steps, skills, contract, level, pay_min, pay_max, currency,
-    pay_period, workplace, city, country, hours, closes_on, time_zone,
-    published_at - n * interval '37 seconds'
+    pay_period, kind, workplace, remote_countries, city, country, hours,
+    closes_on, time_zone, published_at - n * interval '37 seconds'
   from jobs cross join generate_series(1, ${Math.ceil(JOBS / 120) - 1}::int) as n
   where status = 'open'`);
 const missing = JOBS - (await db.$count(sql`jobs`));
 await db.execute(sql`
   insert into jobs (company_id, slug, status, title, summary, skills, contract,
-    level, pay_min, pay_max, currency, pay_period, workplace, city, country,
-    hours, closes_on, time_zone, published_at)
+    level, pay_min, pay_max, currency, pay_period, kind, workplace,
+    remote_countries, city, country, hours, closes_on, time_zone, published_at)
   select company_id, slug || '-more', status, title, summary, skills, contract,
-    level, pay_min, pay_max, currency, pay_period, workplace, city, country,
-    hours, closes_on, time_zone, published_at
+    level, pay_min, pay_max, currency, pay_period, kind, workplace,
+    remote_countries, city, country, hours, closes_on, time_zone, published_at
   from jobs where status = 'open' order by id limit ${missing}`);
 // Outside a transaction, because vacuum must be.
 await pool.query("vacuum analyze jobs");

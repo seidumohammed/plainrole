@@ -42,8 +42,10 @@ const isPublic = (db: Database) =>
 export const listed = {
   slug: jobs.slug,
   title: jobs.title,
-  companyName: companies.name,
+  companyName: sql<string>`coalesce(${jobs.employer}, ${companies.name})`,
+  /** Null for a job from another site, which has no company page here. */
   companySlug: companies.slug,
+  source: jobs.source,
   payMin: jobs.payMin,
   payMax: jobs.payMax,
   currency: jobs.currency,
@@ -51,6 +53,7 @@ export const listed = {
   workplace: jobs.workplace,
   city: jobs.city,
   country: jobs.country,
+  remoteCountries: jobs.remoteCountries,
   hours: jobs.hours,
   closesOn: jobs.closesOn,
   closesAt: jobs.closesAt,
@@ -63,12 +66,12 @@ export const newestFirst = [desc(jobs.publishedAt), asc(jobs.id)];
 // The search column is large and only useful inside the database.
 export const { search, ...jobColumns } = getTableColumns(jobs);
 
-/** A published job, open or closed. */
+/** A published job, open or closed. The company is null for outside jobs. */
 export async function getPublishedJob(db: Database, slug: string) {
   const [found] = await db
     .select({ job: jobColumns, company: companies })
     .from(jobs)
-    .innerJoin(companies, eq(companies.id, jobs.companyId))
+    .leftJoin(companies, eq(companies.id, jobs.companyId))
     .where(and(eq(jobs.slug, slug), isPublished));
   return found ?? null;
 }

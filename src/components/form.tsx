@@ -123,7 +123,7 @@ export function TextField({
   readOnly,
   ...field
 }: FieldProps & {
-  type?: "text" | "email" | "password" | "date";
+  type?: "text" | "email" | "password" | "date" | "tel";
   maxLength?: number;
   autoComplete?: string;
   inputMode?: "decimal";
@@ -136,6 +136,17 @@ export function TextField({
         {...{ type, maxLength, autoComplete, inputMode, readOnly }}
         defaultValue={field.value ?? ""}
       />
+    </Wrapped>
+  );
+}
+
+export function FileField({
+  accept,
+  ...field
+}: FieldProps & { accept: string }) {
+  return (
+    <Wrapped {...field}>
+      <input {...described(field)} type="file" accept={accept} />
     </Wrapped>
   );
 }

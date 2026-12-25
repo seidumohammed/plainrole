@@ -8,6 +8,7 @@ async function fillJob(page: Page, title: string) {
   await page.goto("/company/jobs/new");
   await page.getByLabel("Job title").fill(title);
   await page.getByLabel("Summary").fill("Pay people correctly and on time.");
+  await page.getByLabel("Kind of work").selectOption("accounting");
   await page.getByLabel("Lowest pay").fill("38,000");
   await page.getByLabel("Highest pay").fill("44000");
   await page.getByLabel("Paid for").selectOption("year");

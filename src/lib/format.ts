@@ -8,6 +8,14 @@ export const contractLabel = {
   permanent: "Permanent",
   fixed_term: "Fixed term",
   temporary: "Temporary",
+  contractor: "Freelance or contractor",
+  internship: "Internship",
+};
+export const workplaceLabel = {
+  on_site: "On site",
+  hybrid: "Hybrid",
+  remote: "Remote, in some countries",
+  remote_worldwide: "Remote, worldwide",
 };
 export const levelLabel = {
   entry: "Entry level",
@@ -50,17 +58,28 @@ export function formatPay(
 const regions = new Intl.DisplayNames(LOCALE, { type: "region" });
 export const countryName = (code: string) => regions.of(code) ?? code;
 
+const inList = new Intl.ListFormat(LOCALE, { type: "conjunction" });
+/** "Ghana, Kenya and Nigeria", in the order of the alphabet. */
+export const countryList = (codes: string[]) =>
+  inList.format(
+    codes.map(countryName).sort((a, b) => a.localeCompare(b, LOCALE)),
+  );
+
 export function formatPlace(
-  job: Pick<Job, "workplace" | "city" | "country">,
+  job: Pick<Job, "workplace" | "city" | "country" | "remoteCountries">,
 ): string {
-  const { workplace, city, country } = job;
+  const { workplace, city, country, remoteCountries } = job;
+  if (workplace === "remote_worldwide") return "Remote, worldwide";
+  if (workplace === "remote" && remoteCountries.length)
+    return remoteCountries.length > 3
+      ? `Remote, in ${remoteCountries.length} countries`
+      : `Remote, in ${countryList(remoteCountries)}`;
   if (!workplace || !country) return "Not given";
-  if (workplace === "remote") return `Remote, ${countryName(country)}`;
   // Only a draft can be without a city.
   const place = city
     ? `${city}, ${countryName(country)}`
     : countryName(country);
-  return workplace === "hybrid" ? `${place} (part remote)` : place;
+  return `${place} (${workplace === "hybrid" ? "hybrid" : "on site"})`;
 }
 
 /** Formats a calendar date such as "2027-01-14" without moving it by a day. */

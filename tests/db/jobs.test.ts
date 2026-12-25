@@ -23,6 +23,7 @@ const complete = () => ({
   workplace: "on_site" as const,
   city: "Leeds",
   country: "GB",
+  kind: "hospitality",
   hours: "full_time" as const,
   closesOn: date(10),
   publishedAt: daysFromNow(-1),
@@ -77,8 +78,8 @@ describe("rules kept by the database", () => {
     "payMax",
     "currency",
     "payPeriod",
-    "workplace",
-    "country",
+    "kind",
+    "contract",
     "hours",
     "closesOn",
     "publishedAt",
@@ -94,11 +95,29 @@ describe("rules kept by the database", () => {
       .values({ companyId, slug: "draft", title: "Not finished" });
   });
 
-  it("needs a city unless the job is remote", async () => {
-    expect(await refusedBy(add({ city: null }))).toBe(
-      "published_jobs_have_a_city_unless_remote",
-    );
-    await add({ city: null, workplace: "remote" });
+  it("needs an office, or says who can work from home", async () => {
+    const rule = "published_jobs_have_a_place_or_are_remote";
+    const nowhere = { city: null, country: null };
+    const remoteCountries = ["GH"];
+    for (const wrong of [
+      { city: null },
+      { country: null },
+      { workplace: null },
+      { remoteCountries },
+      { ...nowhere, workplace: "remote" as const },
+      { ...nowhere, workplace: "remote_worldwide" as const, remoteCountries },
+      { workplace: "remote_worldwide" as const },
+    ])
+      expect(await refusedBy(add(wrong)), JSON.stringify(wrong)).toBe(rule);
+    await add({ ...nowhere, workplace: "remote", remoteCountries });
+    await add({ ...nowhere, workplace: "remote_worldwide" });
+  });
+
+  it("does not mix a company with another site", async () => {
+    const rule = "jobs_come_from_a_company_or_a_source";
+    expect(await refusedBy(add({ companyId: null }))).toBe(rule);
+    expect(await refusedBy(add({ source: "elsewhere" }))).toBe(rule);
+    expect(await refusedBy(add({ employer: "Somebody" }))).toBe(rule);
   });
 
   it("refuses a pay range that is upside down or empty", async () => {

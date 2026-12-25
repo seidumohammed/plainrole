@@ -1,15 +1,10 @@
-/**
- * Sends waiting emails, beside the website in the same process. It does not
- * ask the database every few seconds, because that would keep a sleeping
- * database awake all month. It runs when an email is added, when the next try
- * is due, when the server starts, and once an hour in case something was missed.
- */
+/** Sends waiting emails. */
 import type { Database } from "@/db/client";
+import { startWorker as start, wake } from "@/lib/worker";
 import { claimEmail, cleanUp, finishEmail, nextDue, tryLater } from "./outbox";
 import type { Send } from "./send";
 
-const HOUR = 3_600_000;
-const AFTER_TROUBLE = 60_000;
+const DAY = 86_400_000;
 
 /** Tries one email. False when none is due. */
 export async function sendNext(db: Database, send: Send): Promise<boolean> {
@@ -34,47 +29,12 @@ export async function sendNext(db: Database, send: Send): Promise<boolean> {
   return true;
 }
 
-type Worker = { wake: () => void };
+export const startWorker = (db: Database, send: Send) =>
+  start("email", {
+    doNext: () => sendNext(db, send),
+    nextDue: () => nextDue(db),
+    cleanUp: () => cleanUp(db),
+    cleanEvery: DAY,
+  });
 
-const store = globalThis as { plainroleMail?: Worker };
-
-export function startWorker(db: Database, send: Send) {
-  if (store.plainroleMail) return;
-  let running = false;
-  let again = false;
-  let timer: NodeJS.Timeout | undefined;
-  let cleaned = 0;
-
-  async function run() {
-    if (running) {
-      again = true;
-      return;
-    }
-    running = true;
-    clearTimeout(timer);
-    let wait = AFTER_TROUBLE;
-    try {
-      do {
-        again = false;
-        while (await sendNext(db, send));
-      } while (again);
-      if (Date.now() - cleaned > 24 * HOUR) {
-        await cleanUp(db);
-        cleaned = Date.now();
-      }
-      wait = Math.min((await nextDue(db)) ?? HOUR, HOUR);
-    } catch (error) {
-      console.error("Sending email stopped, and will start again:", error);
-    }
-    running = false;
-    // Added while this was finishing.
-    timer = setTimeout(run, again ? 0 : wait);
-    timer.unref();
-  }
-
-  store.plainroleMail = { wake: () => void run() };
-  void run();
-}
-
-/** Call this after the change that added an email is saved. */
-export const wakeWorker = () => store.plainroleMail?.wake();
+export const wakeWorker = () => wake("email");

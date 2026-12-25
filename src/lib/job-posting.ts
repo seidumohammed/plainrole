@@ -10,6 +10,8 @@ const types = { full_time: "FULL_TIME", part_time: "PART_TIME" };
  */
 export function jobPosting(job: Job, company: Company) {
   if (
+    // Outside jobs come from a site that does not allow this for its jobs.
+    job.source ||
     job.status !== "open" ||
     !job.closesAt ||
     !job.publishedAt ||
@@ -17,8 +19,7 @@ export function jobPosting(job: Job, company: Company) {
     !job.payMax ||
     !job.currency ||
     !job.payPeriod ||
-    !job.hours ||
-    !job.country
+    !job.hours
   )
     return null;
   const unit = smallUnits(job.currency);
@@ -47,13 +48,15 @@ export function jobPosting(job: Job, company: Company) {
       ...(job.contract === "temporary" ? ["TEMPORARY"] : []),
     ],
     hiringOrganization: { "@type": "Organization", name: company.name },
-    ...(job.workplace === "remote"
+    ...(job.workplace === "remote" || job.workplace === "remote_worldwide"
       ? {
           jobLocationType: "TELECOMMUTE",
-          applicantLocationRequirements: {
-            "@type": "Country",
-            name: job.country,
-          },
+          ...(job.remoteCountries.length && {
+            applicantLocationRequirements: job.remoteCountries.map((name) => ({
+              "@type": "Country",
+              name,
+            })),
+          }),
         }
       : {
           jobLocation: {

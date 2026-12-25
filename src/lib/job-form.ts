@@ -1,10 +1,15 @@
 import type { Job } from "@/db/schema";
-import { CONTRACTS, HOURS, LEVELS, PERIODS } from "./filters";
+import { findKind } from "./categories";
+import { CONTRACTS, HOURS, LEVELS, PERIODS, WORKPLACES } from "./filters";
 import { dayIn, smallUnits } from "./format";
-import { CURRENCIES, isCity, isCountry, isTimeZone } from "./places";
+import {
+  countryCode,
+  CURRENCIES,
+  isCity,
+  isCountry,
+  isTimeZone,
+} from "./places";
 import { manyLines, oneLine, readField, type FieldErrors } from "./text";
-
-export const WORKPLACES = ["on_site", "hybrid", "remote"] as const;
 
 /** Everything a person can write about a job. Nothing else is ever saved. */
 export type JobValues = Pick<
@@ -16,6 +21,8 @@ export type JobValues = Pick<
   | "benefits"
   | "hiringSteps"
   | "skills"
+  | "questions"
+  | "kind"
   | "contract"
   | "level"
   | "payMin"
@@ -25,6 +32,7 @@ export type JobValues = Pick<
   | "workplace"
   | "city"
   | "country"
+  | "remoteCountries"
   | "hours"
   | "closesOn"
   | "timeZone"
@@ -110,6 +118,8 @@ export function readJobForm(
   need("hiringSteps", !hiringSteps.length, "Say how you will decide.");
   const skills = list("skills", /[,\n]/, { most: 15, longest: 40 });
 
+  const questions = list("questions", /\r?\n/, { most: 5, longest: 200 });
+
   const currency = choice(field("currency"), CURRENCIES);
   if (!currency) errors.currency = "Choose a currency.";
   const amount = (name: string) => {
@@ -133,17 +143,35 @@ export function readJobForm(
 
   const workplace = choice(field("workplace"), WORKPLACES);
   need("workplace", !workplace, "Choose where the work happens.");
+  const remote = workplace === "remote" || workplace === "remote_worldwide";
   // A remote job has no city, even if one is left in the form.
-  const city = workplace === "remote" ? null : field("city") || null;
+  const city = remote ? null : field("city") || null;
   if (city && !isCity(city))
     errors.city = "Use letters, spaces, dots, hyphens and apostrophes only.";
-  need("city", !city && workplace !== "remote", "Enter the city.");
-  const country = field("country") || null;
+  need("city", !city && !remote, "Enter the city.");
+  const country = remote ? null : field("country") || null;
   if (country && !isCountry(country)) errors.country = "Choose a country.";
-  need("country", !country, "Choose a country.");
+  need("country", !country && !remote, "Choose a country.");
+  const names =
+    workplace === "remote"
+      ? list("remoteCountries", /[\r\n,]+/, { most: 250, longest: 60 })
+      : [];
+  const unknown = names.find((name) => !countryCode(name));
+  if (unknown)
+    errors.remoteCountries ??= `We do not know the country "${unknown}".`;
+  const remoteCountries = [
+    ...new Set(names.map(countryCode).filter((code) => code !== null)),
+  ].sort();
+  need(
+    "remoteCountries",
+    workplace === "remote" && !names.length,
+    "Name at least one country, or choose worldwide.",
+  );
 
   const hours = choice(field("hours"), HOURS);
   need("hours", !hours, "Choose full time or part time.");
+  const kind = findKind(field("kind")) ? field("kind") : null;
+  need("kind", !kind, "Choose the kind of work.");
   const contract = choice(field("contract"), CONTRACTS) ?? "permanent";
   const level = choice(field("level"), LEVELS) ?? "mid";
 
@@ -169,6 +197,8 @@ export function readJobForm(
       benefits,
       hiringSteps,
       skills,
+      questions,
+      kind,
       contract,
       level,
       payMin,
@@ -178,6 +208,7 @@ export function readJobForm(
       workplace,
       city,
       country,
+      remoteCountries,
       hours,
       closesOn,
       timeZone,

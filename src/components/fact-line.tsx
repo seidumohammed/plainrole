@@ -10,6 +10,7 @@ type Facts = Pick<
   | "workplace"
   | "city"
   | "country"
+  | "remoteCountries"
   | "hours"
   | "closesOn"
 >;

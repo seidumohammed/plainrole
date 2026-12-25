@@ -8,6 +8,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -23,12 +24,19 @@ const searchVector = customType<{ data: string }>({
 });
 
 export const jobStatus = pgEnum("job_status", ["draft", "open", "closed"]);
-export const workplace = pgEnum("workplace", ["on_site", "hybrid", "remote"]);
+export const workplace = pgEnum("workplace", [
+  "on_site",
+  "hybrid",
+  "remote", // Only from the countries in remote_countries.
+  "remote_worldwide",
+]);
 export const hours = pgEnum("hours", ["full_time", "part_time"]);
 export const contract = pgEnum("contract", [
   "permanent",
   "fixed_term",
   "temporary",
+  "contractor",
+  "internship",
 ]);
 export const level = pgEnum("level", ["entry", "mid", "senior", "lead"]);
 export const payPeriod = pgEnum("pay_period", ["hour", "month", "year"]);
@@ -56,9 +64,16 @@ export const jobs = pgTable(
   "jobs",
   {
     id: uuid().primaryKey().defaultRandom(),
-    companyId: uuid("company_id")
-      .notNull()
-      .references(() => companies.id),
+    // Empty for a job from another site. It has an employer instead, because
+    // we cannot say anything about a company that did not sign up.
+    companyId: uuid("company_id").references(() => companies.id),
+    source: text(),
+    sourceId: text("source_id"),
+    employer: text(),
+    applyUrl: text("apply_url"),
+    description: text(),
+    // When the other site last said that the job is still open.
+    checkedAt: moment("checked_at"),
     slug: text().notNull().unique(),
     status: jobStatus().notNull().default("draft"),
     title: text().notNull(),
@@ -68,7 +83,11 @@ export const jobs = pgTable(
     benefits: text().array().notNull().default([]),
     hiringSteps: text("hiring_steps").array().notNull().default([]),
     skills: text().array().notNull().default([]),
-    contract: contract().notNull().default("permanent"),
+    // What applicants must answer, besides sending a CV.
+    questions: text().array().notNull().default([]),
+    // One of the kinds in lib/categories.ts.
+    kind: text(),
+    contract: contract().default("permanent"),
     level: level().notNull().default("mid"),
 
     // The four facts. A draft may leave them empty, a published job may not.
@@ -80,6 +99,8 @@ export const jobs = pgTable(
     workplace: workplace(),
     city: text(),
     country: char({ length: 2 }),
+    // Two-letter codes, for "remote" only.
+    remoteCountries: text("remote_countries").array().notNull().default([]),
     hours: hours(),
     closesOn: date("closes_on"),
 
@@ -107,15 +128,35 @@ export const jobs = pgTable(
       sql`${job.status} = 'draft' or (
         ${job.payMin} is not null and ${job.payMax} is not null
         and ${job.currency} is not null and ${job.payPeriod} is not null
-        and ${job.workplace} is not null and ${job.country} is not null
-        and ${job.hours} is not null and ${job.closesOn} is not null
-        and ${job.publishedAt} is not null
+        and ${job.workplace} is not null and ${job.closesOn} is not null
+        and ${job.publishedAt} is not null and ${job.kind} is not null
+        and (${job.source} is not null
+          or (${job.hours} is not null and ${job.contract} is not null))
       )`,
     ),
     check(
-      "published_jobs_have_a_city_unless_remote",
-      sql`${job.status} = 'draft' or ${job.workplace} = 'remote' or ${job.city} is not null`,
+      "published_jobs_have_a_place_or_are_remote",
+      sql`${job.status} = 'draft' or case
+        when ${job.workplace} in ('on_site', 'hybrid') then
+          ${job.city} is not null and ${job.country} is not null
+          and cardinality(${job.remoteCountries}) = 0
+        else ${job.city} is null and ${job.country} is null
+          and (${job.workplace} = 'remote')
+            = (cardinality(${job.remoteCountries}) > 0)
+      end`,
     ),
+    check(
+      "jobs_come_from_a_company_or_a_source",
+      sql`case when ${job.source} is null
+        then ${job.companyId} is not null
+          and num_nonnulls(${job.sourceId}, ${job.employer}, ${job.applyUrl},
+            ${job.description}, ${job.checkedAt}) = 0
+        else ${job.companyId} is null
+          and num_nulls(${job.sourceId}, ${job.employer}, ${job.applyUrl},
+            ${job.description}, ${job.checkedAt}) = 0
+      end`,
+    ),
+    unique("jobs_source").on(job.source, job.sourceId),
     check(
       "pay_range_makes_sense",
       sql`${job.payMin} > 0 and ${job.payMax} >= ${job.payMin}`,
@@ -129,6 +170,14 @@ export const jobs = pgTable(
     unique("jobs_id_company").on(job.id, job.companyId),
   ],
 );
+
+/** When each outside source of jobs was read, and when it is due again. */
+export const jobSources = pgTable("job_sources", {
+  name: text().primaryKey(),
+  attempts: integer().notNull().default(0),
+  nextTryAt: moment("next_try_at").notNull().defaultNow(),
+  finishedAt: moment("finished_at"),
+});
 
 /** Words used in titles, skills and company names, to correct spelling. */
 export const searchWords = pgTable(
@@ -234,6 +283,10 @@ export const emailKind = pgEnum("email_kind", [
   "reset_password",
   "password_changed",
   "invitation",
+  "confirm_application",
+  "already_applied",
+  "application_received",
+  "cv_refused",
 ]);
 
 export const emailStatus = pgEnum("email_status", [
@@ -331,6 +384,79 @@ export const jobManagers = pgTable(
       foreignColumns: [members.userId, members.companyId],
     }).onDelete("cascade"),
     index("job_managers_user").on(row.userId, row.companyId),
+  ],
+);
+
+export type Answer = { question: string; answer: string };
+
+/**
+ * An application counts once its email address is confirmed. Until then it can
+ * be anybody's, so there may be several for one address.
+ */
+export const applications = pgTable(
+  "applications",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull(),
+    jobId: uuid("job_id").notNull(),
+    name: text().notNull(),
+    email: text().notNull(),
+    phone: text(),
+    // The title and the questions as they were on the day.
+    jobTitle: text("job_title").notNull(),
+    answers: jsonb().$type<Answer[]>().notNull().default([]),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    confirmedAt: moment("confirmed_at"),
+  },
+  (row) => [
+    foreignKey({
+      name: "applications_job",
+      columns: [row.jobId, row.companyId],
+      foreignColumns: [jobs.id, jobs.companyId],
+    }).onDelete("cascade"),
+    uniqueIndex("applications_once")
+      .on(row.jobId, row.email)
+      .where(sql`${row.confirmedAt} is not null`),
+    index("applications_unconfirmed")
+      .on(row.createdAt)
+      .where(sql`${row.confirmedAt} is null`),
+    index("applications_company").on(row.companyId, row.jobId),
+    check("applications_lower_email", sql`${row.email} = lower(${row.email})`),
+  ],
+);
+
+export const fileStatus = pgEnum("file_status", [
+  "uploaded", // Waiting for the applicant to confirm.
+  "checking", // Waiting for the virus scan.
+  "clean", // The only status in which a company may open it.
+]);
+
+/**
+ * Every CV in storage. The row is written before the file, and removed after
+ * it, so storage never holds a file that this table does not know about.
+ */
+export const files = pgTable(
+  "files",
+  {
+    // Also the name in storage. It says nothing about the person.
+    id: uuid().primaryKey().defaultRandom(),
+    // Empty means nobody needs the file, so the worker deletes it. That
+    // happens by itself when an application is deleted.
+    applicationId: uuid("application_id")
+      .unique()
+      .references(() => applications.id, { onDelete: "set null" }),
+    name: text().notNull(),
+    type: text().notNull(),
+    size: integer().notNull(),
+    status: fileStatus().notNull().default("uploaded"),
+    attempts: integer().notNull().default(0),
+    nextTryAt: moment("next_try_at").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (file) => [
+    index("files_due")
+      .on(file.nextTryAt)
+      .where(sql`${file.applicationId} is null or ${file.status} = 'checking'`),
   ],
 );
 

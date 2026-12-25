@@ -70,6 +70,7 @@ export function listJobs(db: Database, member: Member) {
       workplace: jobs.workplace,
       city: jobs.city,
       country: jobs.country,
+      remoteCountries: jobs.remoteCountries,
     })
     .from(jobs)
     .where(within(db, member))

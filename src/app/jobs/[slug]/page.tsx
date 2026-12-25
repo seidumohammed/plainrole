@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JobArticle } from "@/components/job-article";
+import { OutsideJob } from "@/components/outside-job";
 import { getDb } from "@/db";
 import { getPublishedJob } from "@/db/queries";
 import { jobPosting, scriptJson } from "@/lib/job-posting";
+import { applicationsAreOpen } from "@/lib/settings";
 
 // Stored after the first visit and made again at most every ten minutes.
 export const revalidate = 600;
@@ -23,7 +25,7 @@ export async function generateMetadata({
   const found = await findJob((await params).slug);
   if (!found) return { title: "Job not found" };
   return {
-    title: `${found.job.title} at ${found.company.name}`,
+    title: `${found.job.title} at ${found.job.employer ?? found.company?.name}`,
     description: found.job.summary,
   };
 }
@@ -31,7 +33,9 @@ export async function generateMetadata({
 export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
   const found = await findJob((await params).slug);
   if (!found) notFound();
-  const posting = jobPosting(found.job, found.company);
+  const { job, company } = found;
+  if (!company) return <OutsideJob job={job} />;
+  const posting = jobPosting(job, company);
   return (
     <>
       {posting && (
@@ -40,7 +44,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
           dangerouslySetInnerHTML={{ __html: scriptJson(posting) }}
         />
       )}
-      <JobArticle {...found} />
+      <JobArticle
+        job={job}
+        company={company}
+        canApply={applicationsAreOpen()}
+      />
     </>
   );
 }

@@ -8,7 +8,7 @@ test("a visitor can go from the home page to a job and its company", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /See all 114 jobs/ }).click();
+  await page.getByRole("link", { name: /See all 115 jobs/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jobs");
   const first = page.getByRole("article").first();
   const title = await first.getByRole("heading").innerText();
@@ -45,7 +45,7 @@ test("filters change the results, and Back undoes them", async ({
 }) => {
   await page.goto("/jobs");
   const status = page.getByRole("status");
-  await expect(status).toHaveText("114 jobs");
+  await expect(status).toHaveText("115 jobs");
   if (isMobile)
     await page.getByRole("button", { name: "Show filters" }).click();
   const box = page.getByRole("checkbox", { name: /Part time/ });
@@ -59,8 +59,62 @@ test("filters change the results, and Back undoes them", async ({
   await expect(box).toBeChecked();
   await expect(box).toBeFocused();
   await page.goBack();
-  await expect(status).toHaveText("114 jobs");
+  await expect(status).toHaveText("115 jobs");
   await expect(box).not.toBeChecked();
+});
+
+test("a kind of work can be narrowed down, with the kind of place", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Technology", exact: true }).click();
+  await expect(page).toHaveURL("/jobs?category=technology");
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(/^[1-9]\d* jobs$/);
+  if (isMobile)
+    await page.getByRole("button", { name: "Show filters" }).click();
+  await page.getByRole("checkbox", { name: /Web and front end/ }).check();
+  await expect(page).toHaveURL("/jobs?category=technology&kind=web");
+  await page.getByLabel("Category").selectOption("design");
+  await expect(page).toHaveURL("/jobs?category=design");
+  await page.getByLabel("Category").selectOption("");
+  await page.getByRole("checkbox", { name: /Remote, worldwide/ }).check();
+  await expect(page).toHaveURL("/jobs?work=remote_worldwide");
+  await expect(page.locator("dl.facts").first()).toContainText(
+    "Remote, worldwide",
+  );
+  await page.goto("/jobs?place=GH&work=remote&category=design");
+  await expect(status).toHaveText("1 job");
+  await expect(page.getByRole("article")).toContainText(
+    "Tarn & Fell, from Himalayas",
+  );
+});
+
+test("a job from another site names it, and leads there to apply", async ({
+  page,
+}) => {
+  await page.goto("/jobs?q=tarn");
+  await page.getByRole("link", { name: "Product Designer" }).click();
+  await expect(page.locator("dl.facts")).toContainText("Remote, in Ghana");
+  await expect(
+    page.getByRole("link", { name: "Apply on Himalayas" }),
+  ).toHaveAttribute(
+    "href",
+    "https://himalayas.app/companies/tarn/jobs/one?utm_source=api",
+  );
+  await expect(
+    page.getByRole("link", { name: "Himalayas", exact: true }),
+  ).toHaveAttribute("href", "https://himalayas.app/companies/tarn/jobs/one");
+  // The source does not allow its jobs in search engines' job lists.
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(
+    0,
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // Our own form must not take applications for somebody else's job.
+  const own = page.url();
+  await page.goto(`${own}/apply`);
+  await expect(page).toHaveURL(own);
 });
 
 test("pay needs a currency first", async ({ page, isMobile }) => {
@@ -104,7 +158,7 @@ test("the list has pages, and refuses pages that do not exist", async ({
   await page.getByRole("link", { name: "Next page" }).click();
   await expect(page.getByText("Page 2 of 6")).toBeVisible();
   await page.goto("/jobs?page=6");
-  await expect(page.getByRole("article")).toHaveCount(14);
+  await expect(page.getByRole("article")).toHaveCount(15);
   await expect(page.getByRole("link", { name: "Next page" })).toHaveCount(0);
   for (const wrong of ["7", "0", "abc"])
     expect((await page.goto(`/jobs?page=${wrong}`))?.status()).toBe(404);
@@ -156,9 +210,6 @@ test("search engines are asked to stay away from every page", async ({
     const answer = await request.get(path);
     expect(answer.headers()["x-robots-tag"], path).toContain("noindex");
     expect(answer.headers()["content-security-policy"], path).toBeTruthy();
-    expect(await answer.text(), path).toContain(
-      "companies and jobs are invented",
-    );
   }
 });
 
