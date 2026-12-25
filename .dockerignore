@@ -6,4 +6,3 @@ docs
 node_modules
 playwright-report
 test-results
-tests

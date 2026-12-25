@@ -111,7 +111,7 @@ describe("rules kept by the database", () => {
     ["Europe/London", "2027-01-14", "2027-01-15T00:00:00.000Z"],
     ["Europe/London", "2027-07-14", "2027-07-14T23:00:00.000Z"],
     ["Australia/Sydney", "2027-01-14", "2027-01-14T13:00:00.000Z"],
-    ["America/Vancouver", "2027-01-14", "2027-01-15T08:00:00.000Z"],
+    ["America/New_York", "2027-01-14", "2027-01-15T05:00:00.000Z"],
   ])("closes at midnight in %s on %s", async (timeZone, closesOn, expected) => {
     const job = await add({ timeZone, closesOn });
     expect(job.closesAt?.toISOString()).toBe(expected);
