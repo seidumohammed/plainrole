@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
-import { databaseUrl } from "./tests/databases";
+import { databaseUrl, MAIL } from "./tests/databases";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -31,13 +31,13 @@ export default defineConfig({
     { name: "phone", testMatch: "browse.spec.ts", use: phone },
     {
       name: "company desktop",
-      testMatch: "company.spec.ts",
+      testMatch: ["company.spec.ts", "account.spec.ts"],
       dependencies: ["desktop", "phone"],
       use: desktop,
     },
     {
       name: "company phone",
-      testMatch: "company.spec.ts",
+      testMatch: ["company.spec.ts", "account.spec.ts"],
       dependencies: ["desktop", "phone"],
       use: phone,
     },
@@ -50,6 +50,7 @@ export default defineConfig({
       DATABASE_URL: databaseUrl("plainrole_e2e"),
       HOSTNAME: "127.0.0.1",
       COMPANY_AREA: "on",
+      MAIL_FOLDER: MAIL,
       SITE_URL: `http://127.0.0.1:${port}`,
       BETTER_AUTH_SECRET: "only-for-the-browser-tests-on-this-computer",
       PORT: String(port),

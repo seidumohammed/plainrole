@@ -1,4 +1,5 @@
-import { areaIsOpen, getAuth } from "@/company/auth";
+import { getAuth } from "@/company/auth";
+import { areaIsOpen } from "@/lib/settings";
 
 const answer = (request: Request) =>
   areaIsOpen()

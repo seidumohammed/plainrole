@@ -228,6 +228,59 @@ export const members = pgTable(
   ],
 );
 
+export const emailKind = pgEnum("email_kind", [
+  "confirm_address",
+  "already_here",
+  "reset_password",
+  "password_changed",
+  "invitation",
+]);
+
+export const emailStatus = pgEnum("email_status", [
+  "waiting",
+  "sent",
+  "failed",
+  "cancelled",
+]);
+
+/** Emails to send, and a short record of those that went. */
+export const emails = pgTable(
+  "emails",
+  {
+    id: uuid().primaryKey(),
+    kind: emailKind().notNull(),
+    recipient: text().notNull(),
+    // Set when a company caused the email, to limit how many it can send.
+    companyId: uuid("company_id").references(() => companies.id, {
+      onDelete: "cascade",
+    }),
+    // The locked text. Only a waiting email has one.
+    sealed: text(),
+    status: emailStatus().notNull().default("waiting"),
+    attempts: integer().notNull().default(0),
+    nextTryAt: moment("next_try_at").notNull().defaultNow(),
+    giveUpAt: moment("give_up_at").notNull(),
+    problem: text(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    finishedAt: moment("finished_at"),
+  },
+  (email) => [
+    index("emails_due")
+      .on(email.nextTryAt)
+      .where(sql`${email.status} = 'waiting'`),
+    index("emails_recent").on(email.recipient, email.kind, email.createdAt),
+    index("emails_company").on(email.companyId, email.createdAt),
+    check(
+      "emails_text_only_while_waiting",
+      sql`(${email.status} = 'waiting') = (${email.sealed} is not null)`,
+    ),
+    check(
+      "emails_finished",
+      sql`(${email.status} = 'waiting') = (${email.finishedAt} is null)`,
+    ),
+  ],
+);
+
 export const invitations = pgTable(
   "invitations",
   {
@@ -240,6 +293,9 @@ export const invitations = pgTable(
     // Only a fingerprint of the link is kept. A stolen copy of this table
     // cannot be used to join a company.
     tokenHash: text("token_hash").notNull().unique(),
+    emailId: uuid("email_id").references(() => emails.id, {
+      onDelete: "set null",
+    }),
     expiresAt: moment("expires_at").notNull(),
     usedAt: moment("used_at"),
     createdAt: moment("created_at").notNull().defaultNow(),
@@ -278,6 +334,7 @@ export const jobManagers = pgTable(
   ],
 );
 
+export type EmailKind = (typeof emailKind.enumValues)[number];
 export type Role = (typeof role.enumValues)[number];
 export type Company = typeof companies.$inferSelect;
 export type Job = Omit<typeof jobs.$inferSelect, "search">;

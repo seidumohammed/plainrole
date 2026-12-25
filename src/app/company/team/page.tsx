@@ -9,6 +9,14 @@ import { formatDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Team" };
 
+const emailStatus = {
+  waiting: "Email on its way",
+  sent: "Email sent",
+  failed:
+    "The email could not be sent. Check the address and invite them again",
+  cancelled: "Email stopped",
+};
+
 export default async function TeamPage() {
   const member = await requireMember();
   const manages = can(member.role, "manage team");
@@ -55,6 +63,7 @@ export default async function TeamPage() {
                       <p className="quiet">
                         {roleLabel[row.role]}, until{" "}
                         {formatDate(row.expiresAt.toISOString().slice(0, 10))}
+                        {row.emailStatus && `. ${emailStatus[row.emailStatus]}`}
                       </p>
                     </div>
                     <form action={cancelInvitationAction.bind(null, row.id)}>

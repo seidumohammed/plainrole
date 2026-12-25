@@ -1,17 +1,29 @@
 import "server-only";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { getDb } from "@/db";
-import { areaIsOpen, getAuth } from "./auth";
+import { areaIsOpen } from "@/lib/settings";
+import { getAuth } from "./auth";
 import { can, NotAllowed, type Action, type Member } from "./roles";
 import { findMember } from "./team";
 
-/** The signed-in person, or null. Asked once for each request. */
-export const currentUser = cache(async () => {
+/**
+ * Sends everyone away while the area is closed. "connection" makes the page
+ * wait for a real visitor. Otherwise the answer could be fixed while the site
+ * is being built, and switching the area on later would change nothing.
+ */
+export async function requireOpenArea() {
+  await connection();
   if (!areaIsOpen()) redirect("/employers");
+}
+
+/** The signed-in person with a confirmed address, or null. Asked once for each request. */
+export const currentUser = cache(async () => {
+  await requireOpenArea();
   const session = await getAuth().api.getSession({ headers: await headers() });
-  return session?.user ?? null;
+  return session?.user.emailVerified ? session.user : null;
 });
 
 const findOwnMember = cache((userId: string) => findMember(getDb(), userId));

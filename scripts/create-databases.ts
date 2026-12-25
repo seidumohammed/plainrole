@@ -14,6 +14,7 @@ for (const name of [
   "plainrole",
   "plainrole_test",
   "plainrole_company",
+  "plainrole_email",
   "plainrole_e2e",
   "plainrole_speed",
 ]) {

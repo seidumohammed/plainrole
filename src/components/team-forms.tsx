@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { changeMemberAction, inviteAction } from "@/app/company/actions";
 import { roleHelp, roleLabel } from "@/company/roles";
 import type { Role } from "@/db/schema";
@@ -11,36 +10,11 @@ const roles = Object.entries(roleLabel).map(([value, label]) => ({
   label,
 }));
 
-function CopyLink({ link }: { link: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <p className="copy-link">
-      <label>
-        <span className="sr-only">Invitation link</span>
-        <input readOnly value={link} onFocus={(e) => e.target.select()} />
-      </label>
-      <button
-        type="button"
-        className="button second"
-        onClick={async () => {
-          await navigator.clipboard.writeText(link).then(
-            () => setCopied(true),
-            () => setCopied(false),
-          );
-        }}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </p>
-  );
-}
-
 export function InviteForm() {
   return (
     <ActionForm action={inviteAction} className="long-form">
-      {({ errors, link }, busy) => (
+      {({ errors }, busy) => (
         <>
-          {link && <CopyLink key={link} link={link} />}
           <div className="pair">
             <TextField
               name="email"
@@ -65,7 +39,7 @@ export function InviteForm() {
             ))}
           </dl>
           <button className="button" disabled={busy}>
-            Make invitation link
+            Send invitation
           </button>
         </>
       )}

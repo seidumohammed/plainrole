@@ -6,6 +6,7 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 export default defineConfig({
   resolve: { alias: { "@": `${import.meta.dirname}/src` } },
   test: {
+    env: { BETTER_AUTH_SECRET: "only-for-the-tests-on-this-computer-0" },
     projects: [
       {
         extends: true,
@@ -16,7 +17,7 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["tests/db/**/*.test.ts"],
-          exclude: ["tests/db/company.test.ts"],
+          exclude: ["tests/db/company.test.ts", "tests/db/email.test.ts"],
           // These files share one database, so they take turns.
           fileParallelism: false,
         },
@@ -25,6 +26,10 @@ export default defineConfig({
         extends: true,
         // Has a database of its own, so it can run beside the others.
         test: { name: "company", include: ["tests/db/company.test.ts"] },
+      },
+      {
+        extends: true,
+        test: { name: "email", include: ["tests/db/email.test.ts"] },
       },
     ],
   },

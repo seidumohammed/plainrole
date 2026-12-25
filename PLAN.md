@@ -1,6 +1,6 @@
 # Plainrole: job site and hiring tool
 
-**Status, 25 December 2026:** this plan was rewritten for a real launch and waits for approval. Stages 1 to 3 are built. The first two are live at https://plainrole.onrender.com with invented jobs and a notice that says so. The company area is built but switched off there.
+**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 4 are built. The first two are live at https://plainrole.onrender.com with invented jobs and a notice that says so. The company area and its emails are built but not published yet, and stay switched off there until launch.
 
 Plainrole is a job site and hiring tool for real companies and real applicants. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 
@@ -119,8 +119,8 @@ On this computer, files are kept in a local folder outside the public site, behi
 **To test early:**
 
 - **Memory.** The smallest paid server also has 512 MB. Next.js and the worker must both fit. The site used 160 MB in a light test with the company area on.
-- **Visitor addresses.** Sign-in limits count tries for each visitor address. Confirm which header Render sets, and that a visitor cannot fake it.
-- **Email delivery.** Confirm that messages reach Gmail, Outlook and Yahoo inboxes and not their spam folders.
+- **Visitor addresses.** Sign-in limits count tries for each visitor address. Render adds to the usual header without clearing it, so a visitor can fake that one. Use the header that Cloudflare sets in front of Render, and confirm it on the live site.
+- **Email delivery.** Confirm that messages reach Gmail, Outlook and Yahoo inboxes and not their spam folders. This needs a domain. Track bounced emails before the private trial.
 - **Upload limits.** Confirm that Neon refuses a file that is too large or does not match its agreed fingerprint. If it does not, uploads pass through our server instead.
 - **Automatic deletion.** Neon stores expiry rules for files but does not act on them, so our own worker does the deleting.
 
@@ -156,7 +156,7 @@ Each stage ends with passing tests, a browser check at desktop and phone size, a
 | 1. Browse | Job list, job pages, company pages | Built |
 | 2. Search | Search, filters with counts, first live version | Built |
 | 3. Company area | Accounts, roles, invitations, writing, publishing and closing jobs | Built, switched off on the live site |
-| 4. Email and accounts | Confirming addresses, password reset, invitations by email, a reliable list of waiting emails | Every later stage sends email |
+| 4. Email and accounts | Confirming addresses, password reset, invitations by email, a reliable list of waiting emails | Built, tested without a real provider |
 | 5. Apply | Application form, private CV upload, virus scan, confirmation, private progress page | The heart of the product |
 | 6. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Companies can now use what stage 5 collects |
 | 7. Automatic emails | Templates, delayed sending, undo, interview reminders, job alerts, unsubscribe | Saves recruiters time, safely |

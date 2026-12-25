@@ -22,12 +22,12 @@ export default async function RegisterPage({
       <p>
         {invitation
           ? `Then you can join ${invitation.companyName}.`
-          : "Then you can add your company. To join a team that is already here, ask its owner for an invitation link."}
+          : "Then you can add your company. To join a team that is already here, ask its owner to invite you."}
       </p>
       <AccountForm
         register
-        next={next}
         email={invitation ? invitation.email : undefined}
+        invite={invitation ? token : undefined}
       />
       <p>
         Already have an account?{" "}

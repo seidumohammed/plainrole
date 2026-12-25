@@ -1,8 +1,17 @@
+import { resolve } from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { connect } from "../src/db/client";
+import { connect, type Database } from "../src/db/client";
+import { companies, emails, jobs, users } from "../src/db/schema";
+
+/** Where the browser tests find the emails that the site sent. */
+export const MAIL = resolve(".mail/tests");
 
 type TestDatabase =
-  "plainrole_test" | "plainrole_company" | "plainrole_e2e" | "plainrole_speed";
+  | "plainrole_test"
+  | "plainrole_company"
+  | "plainrole_email"
+  | "plainrole_e2e"
+  | "plainrole_speed";
 
 /** The local address with another database name. */
 export function databaseUrl(name: TestDatabase) {
@@ -13,6 +22,8 @@ export function databaseUrl(name: TestDatabase) {
   if (!["127.0.0.1", "localhost"].includes(url.hostname))
     throw new Error("Tests empty their database, so they only run locally");
   url.pathname = `/${name}`;
+  // Losing test data in a power cut does not matter, so do not wait for the disk.
+  url.searchParams.set("options", "-c synchronous_commit=off");
   return url.href;
 }
 
@@ -20,6 +31,14 @@ export function databaseUrl(name: TestDatabase) {
 export async function freshDatabase(name: TestDatabase) {
   const { db, pool } = connect(databaseUrl(name));
   await migrate(db, { migrationsFolder: "drizzle" });
-  await db.execute("truncate companies, users, search_words cascade");
+  await db.execute("truncate companies, users, emails, search_words cascade");
   return { db, pool };
+}
+
+/** For between tests. Much quicker than "truncate" when there is little. */
+export async function emptyTables(db: Database) {
+  await db.delete(jobs);
+  await db.delete(companies);
+  await db.delete(users);
+  await db.delete(emails);
 }

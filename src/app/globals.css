@@ -608,8 +608,14 @@ summary {
   border-radius: 8px;
 }
 .problem {
-  margin-bottom: 1.25rem;
   border-color: #a3231c;
+}
+.message,
+.problem {
+  margin-bottom: 1.25rem;
+}
+.message > :last-child {
+  margin-bottom: 0;
 }
 .problem p {
   margin: 0;
@@ -617,11 +623,6 @@ summary {
 .problem ul {
   margin: 0.25rem 0 0;
   padding-left: 1.25rem;
-}
-.copy-link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem;
 }
 .role-help {
   margin: 0 0 1.25rem;

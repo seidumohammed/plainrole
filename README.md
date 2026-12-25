@@ -4,9 +4,9 @@ A job site and hiring tool. Every job shows its pay, place, hours and closing da
 
 It is being built for real use. Until it launches, the companies and jobs on the live site are invented, and every page says so.
 
-**Live demo:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
+**Live site:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
 
-**Status:** stage 3 of 8. Visitors can search, filter and browse. Companies can sign in, invite a team, and write, publish and close jobs. The company area stays switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
+**Status:** stage 4 of 10. Visitors can search, filter and browse. Companies can sign in, invite a team by email, and write, publish and close jobs. The company area stays switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
 
 **Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Better Auth, Vitest and Playwright.
 
@@ -39,6 +39,13 @@ It is being built for real use. Until it launches, the companies and jobs on the
 | Saving a job checks its version | An old form cannot overwrite newer work |
 | Closing is final, by a database rule | People may already have applied. A company copies the job instead |
 | An invitation keeps only a fingerprint of its link | A stolen copy of the table cannot be used to join |
+| Confirming an address asks for the password as well as the link | Otherwise a stranger could register your address and wait for you to confirm it |
+| Opening a link from an email never changes anything | Mail scanners open links by themselves |
+| Registering and asking for a password answer the same for a known and an unknown address | A stranger cannot find out who has an account |
+| An email is saved together with the change that caused it, and sent afterwards | A failed change sends nothing, and a crash loses nothing |
+| The text of a waiting email is locked, and wiped once sent | It can hold a private link |
+| The sender sleeps until the next email is due | Asking every few seconds would keep the database awake all month |
+| Stored pages are thrown away twice, 8 seconds apart | A page that was being made during a change could otherwise keep the old facts |
 | A new address ends in random letters | A guessed address could already be stored as "not found" |
 | The site can be built without a database | Building needs no passwords |
 
@@ -57,7 +64,7 @@ npm run dev
 
 Open http://localhost:5690.
 
-`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and five databases: one to work in and four for tests and measurements.
+`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and six databases: one to work in and five for tests and measurements.
 
 Use `npm ci`, not `npm install`. After changing a package in `package.json`, run `npm run fresh-lock` and then `npm ci`. A fault in npm can otherwise leave out files that the test tool needs.
 
@@ -71,7 +78,7 @@ On 20,000 generated jobs, 95 of 100 searches took 80 milliseconds or less on a l
 
 ## The company area
 
-Open http://localhost:5690/employers and create an account. Any address ending in `example.com` works, because no email is sent.
+Open http://localhost:5690/employers and create an account. Any address ending in `example.com` works. Emails are not sent. They are written to the `.mail` folder, and you can open the `.html` files in a browser.
 
 | Role | Can do |
 |---|---|
@@ -81,9 +88,20 @@ Open http://localhost:5690/employers and create an account. Any address ending i
 
 `src/company` holds the rules. Better Auth handles passwords and sessions, and the team rules are our own.
 
-**Not there yet:** email arrives in stage 4. Until then an owner sends the invitation link by hand, email addresses are not confirmed, a forgotten password cannot be reset, and registering tells you if an address already has an account.
+The area opens only when `COMPANY_AREA` is `on`. A server also needs `SITE_URL`, its own `BETTER_AUTH_SECRET`, and email.
 
-The area opens only when `COMPANY_AREA` is `on`. A server also needs `SITE_URL` and its own `BETTER_AUTH_SECRET`.
+## How email works
+
+1. The change and its email are saved together in PostgreSQL.
+2. A small worker, in the same process as the site, takes one email at a time and hands it to [Resend](https://resend.com).
+3. If that fails, it tries again after 30 seconds, then 2, 8 and 32 minutes, then every hour. It stops when the email would be too late to be useful.
+4. If the server stops halfway, the email becomes due again after 2 minutes. The repeat carries the same id, and Resend drops a repeat it has seen in the last 24 hours. No email is tried for longer than 20 hours, so repeats stay inside that time.
+
+"Sent" means that the provider accepted the email. It does not prove that it arrived, and bounced emails are not tracked yet.
+
+Limits: 5 emails of one kind to one address in an hour, and 20 invitations from one company in a day. Records are deleted after 30 days, and accounts that were never confirmed after 7.
+
+`src/email` holds all of it.
 
 ## Put it online
 

@@ -15,8 +15,8 @@ export default async function StartPage() {
       <h1>Add your company</h1>
       <p>
         Visitors see these details beside your jobs. Nothing is public until you
-        publish a job. If your company is already here, ask its owner for an
-        invitation link instead.
+        publish a job. If your company is already here, ask its owner to invite
+        you instead.
       </p>
       <CompanyForm
         action={startCompanyAction}

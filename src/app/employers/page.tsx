@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { areaIsOpen } from "@/company/auth";
+import { areaIsOpen } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "For employers" };
 
@@ -26,7 +26,7 @@ export default async function EmployersPage() {
         </p>
       ) : (
         <p className="message">
-          The company area is not open on this demonstration yet. The{" "}
+          The company area is not open yet. The{" "}
           <Link href="/jobs">public job list</Link> is.
         </p>
       )}

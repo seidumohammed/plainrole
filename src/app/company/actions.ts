@@ -3,9 +3,10 @@
 // Anyone can call these with any values, not only our own forms. Each one asks
 // who is signed in, and the functions it calls check the role again.
 
+import { setTimeout as wait } from "node:timers/promises";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { siteUrl } from "@/company/auth";
+import { after } from "next/server";
 import {
   addJob,
   chooseManagers,
@@ -25,6 +26,7 @@ import {
   startCompany,
 } from "@/company/team";
 import { getDb } from "@/db";
+import { wakeWorker } from "@/email/worker";
 import { readCompanyForm } from "@/lib/company-form";
 import { readJobForm } from "@/lib/job-form";
 import { readField, type FieldErrors } from "@/lib/text";
@@ -32,14 +34,29 @@ import { readField, type FieldErrors } from "@/lib/text";
 export type FormState = {
   errors: FieldErrors;
   message?: string;
-  link?: string;
 };
 
-/** Stored public pages are thrown away as soon as they are out of date. */
-function refreshPublicPages(parts: { jobSlug: string; companySlug: string }) {
-  revalidatePath(`/jobs/${parts.jobSlug}`);
-  revalidatePath(`/companies/${parts.companySlug}`);
+/** Longer than making a page can take: no query may run for over 5 seconds. */
+const SLOWEST_PAGE = 8_000;
+
+/**
+ * Throws stored pages away twice: now, and a little later. A page that was
+ * being made during the change can hold the old facts, and would be stored
+ * just after the first time.
+ */
+function refresh(pages: () => void) {
+  pages();
+  after(async () => {
+    await wait(SLOWEST_PAGE);
+    pages();
+  });
 }
+
+const refreshPublicPages = (parts: { jobSlug: string; companySlug: string }) =>
+  refresh(() => {
+    revalidatePath(`/jobs/${parts.jobSlug}`);
+    revalidatePath(`/companies/${parts.companySlug}`);
+  });
 
 const problems = {
   missing: "This job no longer exists.",
@@ -127,9 +144,11 @@ export async function saveCompanyAction(
   const { values, errors } = readCompanyForm(form);
   if (Object.keys(errors).length > 0) return { errors };
   await orNotFound(saveCompany(getDb(), member, values));
-  revalidatePath(`/companies/${member.companySlug}`);
-  // Every job page names its company, so all of them are made again.
-  revalidatePath("/jobs/[slug]", "page");
+  refresh(() => {
+    revalidatePath(`/companies/${member.companySlug}`);
+    // Every job page names its company, so all of them are made again.
+    revalidatePath("/jobs/[slug]", "page");
+  });
   revalidatePath("/company", "layout");
   return { errors: {}, message: "Saved. The public pages are up to date." };
 }
@@ -146,14 +165,21 @@ export async function inviteAction(
     errors.email = "Enter an email address, such as name@example.com.";
   if (!role) errors.role = "Choose a role.";
   if (!role || errors.email) return { errors };
-  const token = await orNotFound(invite(getDb(), member, email, role));
-  if (!token)
+  const result = await orNotFound(invite(getDb(), member, email, role));
+  if (result === "already in team")
     return { errors: { email: "This person is already in your team." } };
+  if (result === "too many")
+    return {
+      errors: {
+        email:
+          "Too many invitations were sent. For a new address, try again tomorrow. For the same one, wait an hour.",
+      },
+    };
+  wakeWorker();
   revalidatePath("/company/team");
   return {
     errors: {},
-    message: `Send this link to ${email}. It works once, for 7 days, and only for that address. It is shown only now.`,
-    link: `${siteUrl()}/invite/${token}`,
+    message: `An invitation is on its way to ${email}. It works once, for 7 days, and only for that address.`,
   };
 }
 

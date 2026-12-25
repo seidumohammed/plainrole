@@ -27,7 +27,31 @@ The free server sleeps after 15 minutes without visitors and starts again on the
 - The page headers include `X-Robots-Tag: noindex, nofollow`.
 - Measure the speed of `/`, `/jobs` and one job page with Lighthouse on its phone settings, five times each, once the site is awake. Record the middle result in `docs/measurements.md`.
 
+## Switching on the company area
+
+Do this only when the launch list in `PLAN.md` says so. All steps are **yours**, because they need your accounts, a domain and money. Type the secret values into Render only.
+
+1. Buy a domain. Without one, Resend sends only to your own address.
+2. In Resend, add the domain and the DNS records it shows. Wait until it says "Verified". Make a key that may only send, for this domain only.
+3. In Render, add these settings to the service:
+
+| Setting | Value |
+|---|---|
+| `SITE_URL` | The full address, such as `https://example.com`, without a slash at the end |
+| `BETTER_AUTH_SECRET` | A new random text of 32 characters or more. Render can generate it |
+| `RESEND_API_KEY` | The key from Resend |
+| `EMAIL_FROM` | Such as `Plainrole <hello@example.com>` |
+| `VISITOR_ADDRESS_HEADER` | `cf-connecting-ip` |
+| `COMPANY_AREA` | `on`, last of all |
+
+4. Check that sign-in limits count real visitors. Try a wrong password 6 times on one connection, then once on a phone with mobile data. The phone must not be refused. Then send a made-up `cf-connecting-ip` header with each of 6 wrong tries. The sixth must still be refused.
+5. Register with Gmail, Outlook and Yahoo addresses, and check that no email lands in spam.
+
+If the secret or an email setting is missing, the new version does not start and its log says which one. `/healthz` fails, so Render keeps the previous version running. Changing `BETTER_AUTH_SECRET` later signs everyone out, and emails that are waiting at that moment are lost.
+
 ## Things to watch
+
+- The log says `Email ... try ...` when the provider refuses an email. `provider answered 401` or `403` means that the key or the domain is wrong. The emails wait and go out once it is put right, if that is within a few hours.
 
 - Render gives 750 free hours a month to the whole account. Tidebill uses them too.
 - Do not add a service that visits the site to keep it awake. It would use up those hours.

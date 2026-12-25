@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   addJob,
@@ -27,6 +27,7 @@ import {
 import { getCompany, getPublishedJob, listCompanies } from "@/db/queries";
 import {
   companies,
+  emails,
   invitations,
   jobManagers,
   jobs,
@@ -35,8 +36,9 @@ import {
   users,
   type Role,
 } from "@/db/schema";
+import { unseal } from "@/email/seal";
 import type { JobValues } from "@/lib/job-form";
-import { freshDatabase } from "../databases";
+import { emptyTables, freshDatabase } from "../databases";
 
 let { db, pool } = {} as Awaited<ReturnType<typeof freshDatabase>>;
 let owner: Member, recruiter: Member, manager: Member, stranger: Member;
@@ -106,7 +108,7 @@ beforeAll(async () => {
 afterAll(() => pool?.end());
 
 beforeEach(async () => {
-  await db.execute(sql`truncate companies, users cascade`);
+  await emptyTables(db);
   owner = await own("Olive", "Fennimore Books");
   recruiter = await join("Rae", "recruiter");
   manager = await join("Max", "hiring_manager");
@@ -362,9 +364,21 @@ describe("closing", () => {
   });
 });
 
+/** Invites, then reads the private link in the waiting email. */
+async function inviteLink(address: string, role: Role): Promise<string> {
+  expect(await invite(db, owner, address, role)).toBe("invited");
+  const [email] = await db
+    .select()
+    .from(emails)
+    .where(eq(emails.status, "waiting"));
+  expect(email!.recipient).toBe(address.trim().toLowerCase());
+  const { text } = JSON.parse(unseal(email!.id, email!.sealed!));
+  return text.match(/\/invite\/([\w-]+)/)[1];
+}
+
 describe("invitations", () => {
   const start = async () => {
-    const token = (await invite(db, owner, " New@Example.com ", "recruiter"))!;
+    const token = await inviteLink(" New@Example.com ", "recruiter");
     return { token, user: await person("New") };
   };
 
@@ -398,19 +412,19 @@ describe("invitations", () => {
 
   it("stop working when replaced, cancelled or too old", async () => {
     const { token, user } = await start();
-    const second = (await invite(db, owner, "new@example.com", "owner"))!;
+    const second = await inviteLink("new@example.com", "owner");
     expect(await acceptInvitation(db, user, token)).toBe("missing");
     const [waiting] = await listInvitations(db, owner);
     await cancelInvitation(db, owner, waiting!.id);
     expect(await acceptInvitation(db, user, second)).toBe("missing");
-    const third = (await invite(db, owner, "new@example.com", "owner"))!;
+    const third = await inviteLink("new@example.com", "owner");
     await db.update(invitations).set({ expiresAt: new Date() });
     expect(await acceptInvitation(db, user, third)).toBe("missing");
     expect(await findMember(db, user.id)).toBeNull();
   });
 
   it("cannot move someone out of another company, and stay unused", async () => {
-    const token = (await invite(db, owner, stranger.email, "recruiter"))!;
+    const token = await inviteLink(stranger.email, "recruiter");
     const user = { id: stranger.userId, email: stranger.email };
     expect(await acceptInvitation(db, user, token)).toBe("has a company");
     expect((await findMember(db, user.id))!.companyId).toBe(stranger.companyId);
@@ -418,7 +432,32 @@ describe("invitations", () => {
   });
 
   it("are not made for somebody already in the team", async () => {
-    expect(await invite(db, owner, recruiter.email, "owner")).toBeNull();
+    expect(await invite(db, owner, recruiter.email, "owner")).toBe(
+      "already in team",
+    );
+    expect(await db.$count(emails)).toBe(0);
+  });
+
+  it("stop the email that has not gone when cancelled or replaced", async () => {
+    await inviteLink("new@example.com", "recruiter");
+    await inviteLink("new@example.com", "owner");
+    const waiting = () => db.$count(emails, eq(emails.status, "waiting"));
+    expect(await waiting()).toBe(1);
+    const [row] = await listInvitations(db, owner);
+    expect(row).toMatchObject({ role: "owner", emailStatus: "waiting" });
+    await cancelInvitation(db, owner, row!.id);
+    expect(await waiting()).toBe(0);
+  });
+
+  it("are limited to 20 a day, even when sent together", async () => {
+    const ask = (n: number) =>
+      invite(db, owner, `person${n}@example.com`, "recruiter");
+    const results = await Promise.all([...Array(24).keys()].map(ask));
+    expect(results.filter((result) => result === "invited")).toHaveLength(20);
+    expect(results.filter((result) => result === "too many")).toHaveLength(4);
+    expect(await invite(db, stranger, "a@example.com", "owner")).toBe(
+      "invited",
+    );
   });
 });
 

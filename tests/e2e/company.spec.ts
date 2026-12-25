@@ -1,70 +1,8 @@
-import AxeBuilder from "@axe-core/playwright";
-import {
-  expect,
-  test as base,
-  type Browser,
-  type Page,
-} from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { accessible, company, mailed, register, test } from "./people";
 
-type Open = (name: string) => Promise<Page>;
-
-/** Each person has their own browser window and their own address. */
-const test = base.extend<{ open: Open }>({
-  open: async ({ browser }: { browser: Browser }, provide, info) => {
-    const { isMobile, hasTouch, viewport, userAgent, deviceScaleFactor } =
-      info.project.use;
-    const pages: Page[] = [];
-    await provide(async () => {
-      const part = () => 1 + Math.floor(Math.random() * 250);
-      const context = await browser.newContext({
-        baseURL: info.project.use.baseURL,
-        isMobile,
-        hasTouch,
-        viewport,
-        userAgent,
-        deviceScaleFactor,
-        timezoneId: "Africa/Accra",
-        extraHTTPHeaders: {
-          "x-forwarded-for": `10.${part()}.${part()}.${part()}`,
-        },
-      });
-      const page = await context.newPage();
-      pages.push(page);
-      return page;
-    });
-    for (const page of pages) await page.context().close();
-  },
-});
-
-const password = "correct horse battery";
-const mark = () => Math.random().toString(36).slice(2, 8);
 const inTenDays = () =>
   new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-
-async function account(page: Page, name: string, email: string | null) {
-  await page.getByLabel("Your name").fill(name);
-  if (email) await page.getByLabel("Work email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-}
-
-async function company(page: Page) {
-  const id = mark();
-  const name = `Larkmoor ${id}`;
-  await page.goto("/register");
-  await account(page, "Olive Owner", `olive-${id}@example.com`);
-  await expect(page).toHaveURL("/company/start");
-  await page.getByLabel("Company name").fill(name);
-  await page.getByLabel("Industry").fill("Accounting");
-  await page.getByLabel("What you do").fill("Books kept in order");
-  await page.getByLabel("About the company").fill("We keep books.");
-  await page.getByLabel("Team size").fill("40 people");
-  await page.getByLabel("City of the main office").fill("Leeds");
-  await page.getByLabel("Country").selectOption("GB");
-  await page.getByRole("button", { name: "Add company" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jobs");
-  return { id, name, slug: `larkmoor-${id}` };
-}
 
 async function fillJob(page: Page, title: string) {
   await page.goto("/company/jobs/new");
@@ -90,9 +28,6 @@ const publish = async (page: Page, title: string) => {
   const link = page.getByRole("link", { name: "See the public page" });
   return (await link.getAttribute("href"))!;
 };
-
-const accessible = async (page: Page) =>
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
 test("a job goes from draft to public to closed", async ({ open }) => {
   const page = await open("owner");
@@ -135,8 +70,12 @@ test("a job goes from draft to public to closed", async ({ open }) => {
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
   await visitor.goto(address);
   await expect(visitor.getByText("This job has closed.")).toBeVisible();
-  await visitor.goto(`/companies/${slug}`);
-  await expect(visitor.getByRole("article")).toHaveCount(0);
+  // Usually at once. A page that was being made at that moment may show the
+  // old list for a few seconds, but never longer.
+  await expect(async () => {
+    await visitor.goto(`/companies/${slug}`);
+    await expect(visitor.getByRole("article")).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await accessible(page);
 
   await page.getByRole("button", { name: "Copy as a new draft" }).click();
@@ -178,17 +117,19 @@ test("a hiring manager joins, sees one job, and is removed", async ({
   await owner
     .getByLabel("Role", { exact: true })
     .selectOption("hiring_manager");
-  await owner.getByRole("button", { name: "Make invitation link" }).click();
-  const link = await owner.getByLabel("Invitation link").inputValue();
+  await owner.getByRole("button", { name: "Send invitation" }).click();
+  await expect(owner.getByRole("status")).toContainText("on its way");
+  const link = await mailed(`max-${id}@example.com`, "Join");
   await accessible(owner);
 
   const manager = await open("manager");
-  await manager.goto(new URL(link).pathname);
+  await manager.goto(link);
   await expect(manager.getByRole("heading", { level: 1 })).toHaveText(
     `Join ${name}`,
   );
   await manager.getByRole("link", { name: "Create an account" }).click();
-  await account(manager, "Max Manager", null);
+  // The emailed link already shows that the address is theirs.
+  await register(manager, "Max Manager", null);
   await manager.getByRole("button", { name: `Join ${name}` }).click();
   await expect(manager.getByText("No jobs yet.")).toBeVisible();
 
@@ -260,28 +201,6 @@ test("private pages need sign-in and are never stored", async ({ open }) => {
   await page.context().addCookies([cookie!]);
   await page.goto("/company");
   await expect(page).toHaveURL("/sign-in");
-});
-
-test("sign-in gives nothing away and slows down guessing", async ({ open }) => {
-  const page = await open("visitor");
-  await page.goto("/sign-in");
-  await accessible(page);
-  await page.getByLabel("Work email").fill(`nobody-${mark()}@example.com`);
-  await page.getByLabel("Password").fill("wrong wrong wrong");
-  const button = page.getByRole("button", { name: "Sign in" });
-  for (let tries = 1; tries <= 5; tries++) {
-    const answered = page.waitForResponse(/sign-in\/email/);
-    await button.click();
-    expect((await answered).status()).toBe(401);
-    await expect(button).toBeEnabled();
-  }
-  await expect(page.locator("form [role=alert]")).toHaveText(
-    "Invalid email or password",
-  );
-  await button.click();
-  await expect(page.locator("form [role=alert]")).toContainText(
-    "Too many tries",
-  );
 });
 
 test("another site cannot use a signed-in person's cookie", async ({

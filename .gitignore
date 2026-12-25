@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .env
+.mail/
 *.tsbuildinfo
 next-env.d.ts
 test-results/
