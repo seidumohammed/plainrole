@@ -1,6 +1,6 @@
 # Plainrole: hiring platform
 
-Status: stage 1 is built. Stage 2 (search) is built and tested, here and on GitHub. Its live version is waiting for hosting.
+Status: stages 1 (browse) and 2 (search) are built and live at https://plainrole.onrender.com since 25 December 2026. Page speed on the live site is still to be measured.
 
 Plainrole is a made-up job site and hiring tool. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 

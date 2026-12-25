@@ -4,6 +4,8 @@ A demonstration job site and hiring tool. Every job shows its pay, place, hours 
 
 The companies and jobs are invented. Nobody can get a real job here.
 
+**Live demo:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
+
 **Status:** stage 2 of 8. Visitors can search, filter and browse jobs and companies. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
 
 **Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Vitest and Playwright.

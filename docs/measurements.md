@@ -27,6 +27,21 @@
 
 **Memory** stayed well under the 512 MB of the free server. **Speed was poor**, at 10 to 13 requests a second. The laptop was about 88% busy with other programs when checked after the first run, so this does not show whether the site or the laptop was the limit. It must be measured again on a quiet computer or on the live site.
 
+## Response times of the live site, 25 December 2026
+
+The time from asking for a page to having all of its HTML, one request after another, 9 times each, while the site was awake. Measured from one laptop, so the journey to Frankfurt is included. The health page does almost no work, which makes it a guide to that journey.
+
+| Page | Middle | Slowest |
+|---|---|---|
+| Health page | 275 ms | 287 ms |
+| Home | 315 ms | 483 ms |
+| Job list | 400 ms | 497 ms |
+| Search for "chef" | 304 ms | 570 ms |
+| Full-time jobs in the United Kingdom | 308 ms | 411 ms |
+| One job (stored page) | 267 ms | 283 ms |
+
+This is one visitor at a time. It says nothing about many visitors at once, or about how fast a page appears in a browser.
+
 ## Page speed
 
 Not measured yet. It will be measured on the live site.
