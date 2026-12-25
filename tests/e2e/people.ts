@@ -101,5 +101,8 @@ export async function company(page: Page) {
   return { id, name, email, slug: `larkmoor-${id}` };
 }
 
-export const accessible = async (page: Page) =>
+export async function accessible(page: Page) {
+  // The title is swapped while a page refreshes itself, so let that finish.
+  await expect(page).toHaveTitle(/./);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
