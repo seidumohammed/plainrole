@@ -44,4 +44,13 @@ This is one visitor at a time. It says nothing about many visitors at once, or a
 
 ## Page speed
 
-Not measured yet. It will be measured on the live site.
+Not measured on the live site yet. These results are for the finished build on a laptop, 25 December 2026, with Lighthouse 12 and its phone settings: a slower processor and a slow mobile connection, both simulated. Each page was measured three times, and the table shows the middle result.
+
+| Page | Main content appears | Layout movement | Blocked time | Score | Accessibility checks |
+|---|---|---|---|---|---|
+| Target | 2.5 s or less | 0.1 or less | | | |
+| Home | 2.54 s | 0 | 301 ms | 91 | 100 |
+| Job list | 2.62 s | 0 | 230 ms | 93 | 100 |
+| One job | 2.52 s | 0 | 152 ms | 97 | 100 |
+
+**The first target was narrowly missed on all three pages.** Layout movement met its target. Single results for the main content ranged from 1.86 to 2.68 seconds, partly because the laptop was busy, so three runs cannot settle a gap this small.
