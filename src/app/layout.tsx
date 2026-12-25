@@ -41,6 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav aria-label="Main">
               <Link href="/jobs">Jobs</Link>
               <Link href="/companies">Companies</Link>
+              <Link href="/employers">For employers</Link>
             </nav>
           </div>
         </header>

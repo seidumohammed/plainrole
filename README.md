@@ -1,14 +1,14 @@
 # Plainrole
 
-A demonstration job site and hiring tool. Every job shows its pay, place, hours and closing date first, always in the same order.
+A job site and hiring tool. Every job shows its pay, place, hours and closing date first, always in the same order.
 
-The companies and jobs are invented. Nobody can get a real job here.
+It is being built for real use. Until it launches, the companies and jobs on the live site are invented, and every page says so.
 
 **Live demo:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
 
-**Status:** stage 2 of 8. Visitors can search, filter and browse jobs and companies. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
+**Status:** stage 3 of 8. Visitors can search, filter and browse. Companies can sign in, invite a team, and write, publish and close jobs. The company area stays switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
 
-**Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Vitest and Playwright.
+**Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Better Auth, Vitest and Playwright.
 
 ## Design decisions
 
@@ -31,6 +31,15 @@ The companies and jobs are invented. Nobody can get a real job here.
 | Dollars are shown as US$, CA$ or A$ | A plain $ would be a guess on an international site |
 | Lists settle equal dates by id | Otherwise a job could appear on two pages, or on none |
 | Every page asks search engines to stay away | Google does not allow listings for invented jobs |
+| Every company function takes the signed-in member first, and gets the company from there | No address or form can choose another company |
+| A job of another company gives the same "not found" as a missing one | The answer does not reveal that the job exists |
+| The database links a hiring manager to a job through the company | Even a mistake in the code cannot join two companies |
+| One account belongs to one company, by a database rule | There is never a question about which company a person is acting for |
+| Sessions are read from the database on every request | A removed person loses access at once |
+| Saving a job checks its version | An old form cannot overwrite newer work |
+| Closing is final, by a database rule | People may already have applied. A company copies the job instead |
+| An invitation keeps only a fingerprint of its link | A stolen copy of the table cannot be used to join |
+| A new address ends in random letters | A guessed address could already be stored as "not found" |
 | The site can be built without a database | Building needs no passwords |
 
 ## Run it locally
@@ -48,7 +57,7 @@ npm run dev
 
 Open http://localhost:5690.
 
-`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and three databases: one to work in and two for tests.
+`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and five databases: one to work in and four for tests and measurements.
 
 Use `npm ci`, not `npm install`. After changing a package in `package.json`, run `npm run fresh-lock` and then `npm ci`. A fault in npm can otherwise leave out files that the test tool needs.
 
@@ -59,6 +68,22 @@ Run `npm run db:sample` again at any time to move the closing dates forward.
 A trigger keeps a search column on each job. Title words count most, then skills, then company and city, then the description. Typed words match the start of a word's stem, so "accounting" also finds "accountant". `src/db/search.ts` builds the queries and `drizzle/0001_search.sql` holds the trigger.
 
 On 20,000 generated jobs, 95 of 100 searches took 80 milliseconds or less on a laptop. [docs/measurements.md](docs/measurements.md) has the details and limits.
+
+## The company area
+
+Open http://localhost:5690/employers and create an account. Any address ending in `example.com` works, because no email is sent.
+
+| Role | Can do |
+|---|---|
+| Owner | Everything, including the team and company details |
+| Recruiter | Writes, publishes, closes and copies jobs, and chooses their hiring managers |
+| Hiring manager | Sees only the jobs they are chosen for |
+
+`src/company` holds the rules. Better Auth handles passwords and sessions, and the team rules are our own.
+
+**Not there yet:** email arrives in stage 4. Until then an owner sends the invitation link by hand, email addresses are not confirmed, a forgotten password cannot be reset, and registering tells you if an address already has an account.
+
+The area opens only when `COMPANY_AREA` is `on`. A server also needs `SITE_URL` and its own `BETTER_AUTH_SECRET`.
 
 ## Put it online
 

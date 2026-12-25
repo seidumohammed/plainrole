@@ -13,6 +13,7 @@ if (!(await exists("select 1 from pg_roles where rolname = $1", "plainrole")))
 for (const name of [
   "plainrole",
   "plainrole_test",
+  "plainrole_company",
   "plainrole_e2e",
   "plainrole_speed",
 ]) {

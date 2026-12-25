@@ -1,10 +1,24 @@
-# Plainrole: hiring platform
+# Plainrole: job site and hiring tool
 
-Status: stages 1 (browse) and 2 (search) are built and live at https://plainrole.onrender.com since 25 December 2026. Page speed on the live site is still to be measured.
+**Status, 25 December 2026:** this plan was rewritten for a real launch and waits for approval. Stages 1 to 3 are built. The first two are live at https://plainrole.onrender.com with invented jobs and a notice that says so. The company area is built but switched off there.
 
-Plainrole is a made-up job site and hiring tool. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
+Plainrole is a job site and hiring tool for real companies and real applicants. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 
-The companies, jobs and applicants are invented. Nobody can get a real job here, and every page says so.
+## What changed, and why
+
+The first plan was a demonstration with invented companies. The aim is now a site that people can depend on.
+
+| Before | Now |
+|---|---|
+| Invented companies and jobs | Real ones. Invented data stays on our own computers, for tests |
+| A notice on every page, and hidden from search engines | Both go at launch, together with the invented jobs |
+| One-click demo with sample CVs | Dropped |
+| No email sent | Real email, so accounts can be confirmed and passwords reset |
+| Nobody checks who posts | A person approves each new company before its first job is public |
+| Privacy near the end | Privacy is finished before the first real applicant |
+| Free hosting that sleeps | Paid hosting that stays awake, with backups that have been tested |
+
+**One rule until launch:** invented jobs and the notice go together. The site never shows an invented job without saying so, because someone could spend an evening applying for it.
 
 ## Who uses it
 
@@ -15,20 +29,37 @@ The companies, jobs and applicants are invented. Nobody can get a real job here,
 | Recruiter | Posts jobs, reviews applicants, sends emails | Company account |
 | Hiring manager | Reviews applicants for the jobs they are assigned to | Company account, invited |
 | Company owner | Everything a recruiter does, plus the team and settings | Company account |
+| Site administrator | Approves companies, handles reports, removes harmful jobs. Cannot open CVs | Separate role, with a second sign-in step |
 
 A recruiter works for one company. Agencies that recruit for many companies are not planned.
 
 ## Why this product
 
-- **Two very different halves.** The public half must be fast and open to everyone. The company half must be private and strict. Joining them safely is the interesting work.
-- **CVs are sensitive.** A CV holds a name, an address and a work history, so file handling has to be right.
-- **Everyone understands it.** An interviewer has used a job site and needs no introduction.
+- **Job adverts often hide what matters.** Plainrole refuses to publish one without pay, place, hours and a closing date. That promise is the reason to choose it.
+- **The two halves need each other.** The public half must be fast and open to everyone. The company half must be private and strict.
+- **People are treated fairly.** Nobody is scored or rejected by software, and every applicant can see where they stand.
+
+## Settle these before launch
+
+Code cannot answer these. The first two can stop the launch, so start them now, while the building goes on.
+
+| Question | What is known | Who |
+|---|---|---|
+| Does the site need a licence as a private employment agency in Ghana? | Labour Act 651 defines one as a company that "acts as an intermediary" to find work for people or workers for employers. Section 7 allows only a company with a licence to run one. Nothing found says how this applies to a job website | You, with a lawyer or the Labour Department |
+| Which data protection registration is needed? | Ghana's Act 843 requires anyone who decides how personal data is used to register with the Data Protection Commission. Data would be stored in Germany, so ask about that too | You, with a lawyer |
+| Who is legally responsible for an application: Plainrole, the company, or both? | It decides what the terms and the privacy policy must say | Lawyer |
+| Which country or city comes first? | This plan assumes Ghana. A second country brings its own rules | You |
+| Which companies will post first? | The aim is 5 to 10 that agree before launch. A job site with no jobs helps nobody | You |
+| Is the name free to use? | No trademark check has been done | You |
+
+**If the licence turns out to be a barrier,** ask about a narrower product: hiring software where each company has its own jobs page, without a shared job list. Most of the code would stay. It would also avoid launching an empty job list. Whether it changes the legal answer is for the lawyer.
 
 ## What it must prove
 
 | Claim | Proof |
 |---|---|
 | A CV is seen only by the right people | Tests that try every role, other companies, old links and guessed addresses |
+| A scam job is hard to post and quick to remove | Tests that a job stays hidden until its company is approved, and that blocking a company hides all its jobs at once |
 | Search is useful and quick | A fixed list of searches with expected results, and timings on 20,000 generated jobs |
 | Emails are not lost, and mistakes can be stopped | Tests that crash the sender at each step and cancel an email before it goes |
 | Public pages are fast | Speed measured on a phone profile and published for the home, search and job pages |
@@ -39,7 +70,7 @@ A recruiter works for one company. Agencies that recruit for many companies are 
 Putting a file in storage is easy. The hard part is that the right to open it changes: people join and leave teams, applicants withdraw, and files must one day disappear. The rules:
 
 1. Files live in a private bucket under random names. The name holds no person, company or job. Nothing in the bucket has a public address.
-2. An upload starts as "unchecked", and nobody at the company can open it. The server checks its size and looks inside it to confirm the type. Only a file that passes can be attached to an application. PDF and Word (`.docx`) are accepted, up to 5 MB.
+2. An upload starts as "unchecked", and nobody at the company can open it. The server checks its size and looks inside it to confirm the type. Only a file that passes can be attached to an application. PDF and Word (`.docx`) are accepted, up to 5 MB. It must also pass a virus scan.
 3. Every time someone opens a CV, the server checks again: same company, right role, assigned to this job if they are a hiring manager, and the application has not been withdrawn.
 4. If the answer is yes, the server gives a link that works for 60 seconds and records who opened the file and when. Links are never saved or put in emails.
 5. If the answer is no, the reply is "not found". It does not reveal that the file exists.
@@ -48,7 +79,7 @@ Putting a file in storage is easy. The hard part is that the right to open it ch
 8. Each company sets how long applications are kept after a job closes, up to 12 months. The starting value is 6 months. After that, the file and personal details are deleted and only counts remain.
 9. A daily check compares the bucket with the database, both ways, to find files that nobody owns and records whose file is missing.
 
-**Limits to be honest about:** a link already handed out can be used by anyone who has it until its 60 seconds end. A downloaded copy is out of our control. Checking a file's type is not a virus scan, and a real service would add one. Deleted details can remain in database backups until those expire.
+**Limits to be honest about:** a link already handed out can be used by anyone who has it until its 60 seconds end. A downloaded copy is out of our control. A virus scan finds known threats and can miss new ones. Deleted details can remain in database backups until those expire.
 
 ## The second problem: automatic emails
 
@@ -77,18 +108,21 @@ A wrong or repeated rejection email hurts a real person, so automation has limit
 | Background work | A table of waiting work in PostgreSQL and a small worker | No Redis to host. The webhook project will show Redis and queues |
 | Email | A mail provider's web API, behind one small interface | Render's free servers block the usual mail ports |
 | Tests | Vitest for rules, Playwright for the browser, a real PostgreSQL for both | Permission and search tests mean little against a fake database |
-| Hosting | One Docker image on Render, Neon in Frankfurt | Same setup as Tidebill |
+| Virus scan | Chosen in stage 5, see below | It costs either memory or privacy |
+| Hosting | One Docker image on Render, Neon in Frankfurt | Works today. Moves to paid plans at launch |
+| Error alerts | Chosen in stage 10 | Someone must know when the site breaks. Personal details are removed first |
 
-Exact versions are chosen when stage 1 starts. On this computer, files are kept in a local folder outside the public site, behind the same rules, because Docker is not available. The real bucket is tested before uploads go live.
+**The virus scan is a real decision.** ClamAV is free and keeps CVs on our own server, but its makers recommend 3 GB of memory or more. On Render that means a 4 GB server, listed at $85 a month. A scanning service costs less to run, but each CV is sent to another company, which the privacy policy must name. Stage 5 compares both before choosing.
+
+On this computer, files are kept in a local folder outside the public site, behind the same rules, because Docker is not available. The real bucket is tested before uploads go live.
 
 **To test early:**
 
-- **Memory.** Render's free server has 512 MB. Next.js and the worker must both fit.
-- **Waking up.** A free server sleeps after 15 minutes without visitors and takes about a minute to wake. Waiting emails and clean-up also pause, then catch up. Speed results will be measured on an awake server and say so.
-- **Shared hours.** Render's 750 free hours a month are shared by every service in the account, including Tidebill.
+- **Memory.** The smallest paid server also has 512 MB. Next.js and the worker must both fit. The site used 160 MB in a light test with the company area on.
+- **Visitor addresses.** Sign-in limits count tries for each visitor address. Confirm which header Render sets, and that a visitor cannot fake it.
+- **Email delivery.** Confirm that messages reach Gmail, Outlook and Yahoo inboxes and not their spam folders.
 - **Upload limits.** Confirm that Neon refuses a file that is too large or does not match its agreed fingerprint. If it does not, uploads pass through our server instead.
 - **Automatic deletion.** Neon stores expiry rules for files but does not act on them, so our own worker does the deleting.
-- **TypeScript.** Confirm that the newest version works with Next.js before choosing it.
 
 ## How search works
 
@@ -115,20 +149,22 @@ These are goals, not results. The case study will publish what is measured, incl
 
 ## Stages
 
-Each stage ends with passing tests, a browser check at desktop and phone size, and interview notes.
+Each stage ends with passing tests, a browser check at desktop and phone size, and interview notes. Each one needs your approval before it starts.
 
-| Stage | What gets built | Main skill shown |
+| Stage | What gets built | Why it is here |
 |---|---|---|
-| 1. Browse | Job list, job pages, company pages, sample data, automated checks | Data modelling, server rendering, stored pages |
-| 2. Search and go live | Search, filters with counts, shareable addresses, first live version | PostgreSQL search, web performance, deployment |
-| 3. Company area | Accounts, team roles, invitations, writing, publishing and closing jobs | Permissions, company data separation, refreshing stored pages |
-| 4. Apply | Application form, private CV upload, email confirmation, private progress page | File security, form design, reliable email |
-| 5. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Access rules, two people editing at once, activity history |
-| 6. Email automation | Templates, delayed sending, undo, interview reminders, job alerts, unsubscribe | Background work, retries, failure handling |
-| 7. Privacy | Withdrawal, a copy of your data, keeping periods, deletion, storage check | Data lifecycle, clean-up that can be proved |
-| 8. Finish | One-click demo, speed, accessibility and security checks, case study | Running a finished product |
+| 1. Browse | Job list, job pages, company pages | Built |
+| 2. Search | Search, filters with counts, first live version | Built |
+| 3. Company area | Accounts, roles, invitations, writing, publishing and closing jobs | Built, switched off on the live site |
+| 4. Email and accounts | Confirming addresses, password reset, invitations by email, a reliable list of waiting emails | Every later stage sends email |
+| 5. Apply | Application form, private CV upload, virus scan, confirmation, private progress page | The heart of the product |
+| 6. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Companies can now use what stage 5 collects |
+| 7. Automatic emails | Templates, delayed sending, undo, interview reminders, job alerts, unsubscribe | Saves recruiters time, safely |
+| 8. Privacy | Withdrawal, a copy of your data, keeping periods, deletion, storage check, account deletion | Must exist before real CVs arrive |
+| 9. Trust and safety | Administrator area, company approval, reporting a job, blocking a company, limits on posting | Job sites attract scams |
+| 10. Launch | Paid hosting, own domain, backups restored as a test, alerts, security review, private trial, then opening | See the launch list |
 
-The site goes live after stage 2, so there is something to show early. Uploads are not live until stage 4 and its demo limits are both finished.
+The invented jobs stay on the live site, with the notice, until stage 10. No real CV is accepted before stages 5, 8 and 9 are finished.
 
 ## Rules that hold in every stage
 
@@ -144,20 +180,58 @@ The site goes live after stage 2, so there is something to show early. Uploads a
 - Private pages are never stored in the shared page cache.
 - Times are stored in UTC. A closing date ends at midnight in the time zone chosen for the job, and the page names it.
 
-## Public demo
+## Keeping people safe
 
-The demo must be useful without storing anybody's personal details.
+**From scams**
 
-- **Applying:** a made-up applicant is filled in and cannot be edited. Visitors choose one of three sample CVs and pick ready-made answers. There is no file picker and no free text.
-- **The server enforces this.** In demo mode it accepts only the three sample files, checked by fingerprint, and only the ready-made answers. Changing the page in the browser does not get around it.
-- **Company area:** one click gives the visitor their own small copy of a made-up company. They can move applicants, schedule emails and undo them without affecting other visitors. Notes and email text come from ready-made choices.
-- **Copies are temporary.** They are deleted after two hours, are limited in number and never appear in public search.
-- **No email is sent.** An outbox page shows what would have gone out.
-- **Registration is off,** and so are invitations and job alerts to real addresses.
-- **What is stored:** one cookie that keeps the demo open. Search words are not saved. The hosting company may keep normal connection records, and the privacy page will say so.
-- **Not a real job site.** A line on every page says the jobs are invented. Google does not allow postings for fake jobs, so every page asks search engines not to list it. The job details that search engines read are still built, and are checked with a validator instead.
+- A new company can write jobs at once, but the first one goes public only after an administrator approves the company.
+- The administrator sees the company name, website, email domain and first job, and records why they said yes or no. Free email addresses need extra proof.
+- Changing the company name after approval sends it back for a new check.
+- Every job has a "Report this job" link. No account is needed, and reports are limited for each visitor.
+- Blocking a company hides all its jobs in one step and stops its team from opening applicant details.
+- The site never asks applicants for money, bank details or identity documents, and says that no employer here should.
 
-Asking not to be listed lowers the search score in Lighthouse. The README will explain why.
+**With personal details**
+
+- Only what is needed is collected: name, email, CV and the answers to the company's questions. A phone number is optional.
+- Questions about health, religion, family, ethnic group and similar subjects are not allowed. Companies are told so, and reports are checked.
+- Administrators can remove a job or a company, but cannot open CVs.
+- The privacy policy lists every company that handles the data for us, and where.
+- If data is exposed, a written plan says who is told, how and how fast. It is practised once before launch.
+
+## Launch list
+
+The site opens only when every line is true.
+
+1. The licence and registration questions have written answers, and anything required is done.
+2. A lawyer has checked the terms, the privacy policy and the agreement with companies.
+3. Stages 4 to 9 are finished, and their tests pass on GitHub.
+4. The invented companies and jobs are deleted. In the same release the notice goes, and search engines are allowed in. **One setting controls all three**, so they cannot come apart. A test proves it.
+5. The site runs on its own domain and on paid plans that do not sleep.
+6. A backup has been restored into an empty database, and the time it took is written down.
+7. Alerts reach a person when the site is down, emails fail or the worker stops.
+8. Somebody other than the builder has reviewed the security of sign-in, CV access and the administrator area.
+9. A private trial with 2 or 3 companies has run for at least two weeks with real jobs, and its problems are fixed. It uses a separate copy of the site that never held invented jobs.
+10. A support address is answered by a person, and the site says how soon.
+
+**After opening:** submit a site map to Google and tell it when jobs open and close. Google allows its job listing only for real, open jobs with a way to apply, and may act against a site that leaves closed ones listed.
+
+## What it will cost
+
+Prices were read on 25 December 2026 and are before tax. They can change.
+
+| Part | While building | At launch, each month |
+|---|---|---|
+| Website server | Free | $7 (512 MB). $25 if 2 GB is needed |
+| Database | Free | About $20 to keep the smallest size awake all month, plus $0.35 for each GB |
+| CV storage | Free up to 5 GB | $0.023 for each GB |
+| Email | Free, up to 100 a day | Free at first. About $20 for up to 50,000 a month |
+| Virus scan | Not needed yet | Unknown. Up to $85 if we run it ourselves |
+| **Total** | **$0** | **About $30 to $50, before the virus scan** |
+
+Not included, because prices were not checked: the domain, the lawyer, and any licence or registration fees. The email prices come from several reviews that agree, not from the provider's own table, so check them before paying.
+
+**How it could earn:** nothing is charged during the trial. Charging companies for each job or each month is a later decision. Applicants never pay.
 
 ## Design
 
@@ -184,8 +258,6 @@ These were calculated with the standard WCAG formula and rounded down. All text 
 **Search page**
 
 ```
-+------------------------------------------------------------+
-| These jobs are invented. This is a demonstration.          |
 +------------------------------------------------------------+
 | Plainrole            Jobs   Companies   For employers      |
 +------------------------------------------------------------+
@@ -237,7 +309,7 @@ The company area uses a list and a detail panel, not cards that must be dragged.
 
 ## Name
 
-**Plainrole** is the suggested name. It is short, easy to spell and says what the site does: jobs described plainly.
+**Plainrole** is the working name. It is short, easy to spell and says what the site does: jobs described plainly.
 
 Checked on 24 December 2026: `plainrole.com` was not registered, the GitHub name `plainrole` was not taken, and one web search found no business with this name. That search did show Plain, a customer support software company, which has a similar name in a different field. This is not a trademark check. Do one before using the name for a real business.
 
@@ -245,22 +317,26 @@ Other names that were free in the same domain and GitHub check: Tallyrole, Nookh
 
 ## Not planned
 
-Agencies, payment for adverts, scoring or ranking applicants, reading CVs automatically, searching inside CVs, a database of candidates open to all companies, chat, video interviews, calendar connections, maps, importing jobs from other sites, several languages and a mobile app.
+Agencies, scoring or ranking applicants, reading CVs automatically, searching inside CVs, a database of candidates open to all companies, chat, video interviews, calendar connections, maps, copying jobs from other sites, several languages and a mobile app. Payment by companies comes after launch, if the trial shows that they would pay.
 
-## Sample data
+Never planned: invented jobs, reviews or company logos on the live site to make it look busier.
 
-- **Public site:** about 12 companies and 120 jobs across offices, shops, software, design, finance and hospitality, in several countries and currencies. Company names are checked with a web search before use.
-- **Company area:** one company with 4 jobs and about 30 applicants at different stages, with a few weeks of history.
-- **CVs:** three sample files written for this project, with invented people, `example.com` addresses and no photos.
-- **Search test:** 20,000 generated jobs, used only on this computer.
+## Test data
 
-Closing dates are worked out from the day the data is loaded and refreshed regularly, so the demo never looks abandoned.
+The 12 invented companies and 120 jobs, invented applicants and the 20,000 generated jobs are for tests and for work on our own computers. They use `example.com` addresses. After launch, the live site refuses to load them.
 
 ## Sources
 
-Checked on 24 December 2026:
+Checked on 24 and 25 December 2026:
 
 - [Google's rules for job postings](https://developers.google.com/search/docs/appearance/structured-data/job-posting)
-- [Render's free plan](https://render.com/docs/free)
-- [Neon Object Storage overview](https://neon.com/docs/storage/overview) and [S3 compatibility](https://neon.com/docs/storage/s3-compatibility)
+- [Ghana Labour Act 2003, Act 651](https://gipc.gov.gh/wp-content/uploads/2024/07/LABOUR-ACT-2003-Act-651.pdf), sections 7 and 175
+- [Ghana Labour Regulations 2007](https://ghalii.org/akn/gh/act/li/2007/1833/eng@2007-06-08)
+- [Ghana Data Protection Commission: registration](https://dataprotection.org.gh/registration/) and [questions](https://dataprotection.org.gh/help-faqs/)
+- [Render prices](https://render.com/pricing)
+- [Neon prices](https://neon.com/pricing) and [Object Storage](https://neon.com/docs/storage/overview)
+- [Resend prices](https://resend.com/pricing)
+- [ClamAV memory needs](https://docs.clamav.net/)
 - [Self-hosting Next.js](https://nextjs.org/docs/app/guides/self-hosting)
+
+This plan is not legal advice.

@@ -76,5 +76,9 @@ jobs:
           curl -sf "$url/jobs?q=acountant" | grep 'accountant</strong>'
           curl -sf $url/jobs/head-chef-thistledown | grep 'application/ld+json'
           test "$(docker exec app id -un)" = node
+          # The company area must stay closed until it is switched on.
+          curl -sf $url/employers | grep 'not open on this demonstration'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $url/api/auth/ok)" = 404
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' $url/company)" = $url/employers
       - if: always()
         run: docker logs app

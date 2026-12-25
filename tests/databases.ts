@@ -1,7 +1,8 @@
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { connect } from "../src/db/client";
 
-type TestDatabase = "plainrole_test" | "plainrole_e2e" | "plainrole_speed";
+type TestDatabase =
+  "plainrole_test" | "plainrole_company" | "plainrole_e2e" | "plainrole_speed";
 
 /** The local address with another database name. */
 export function databaseUrl(name: TestDatabase) {
@@ -19,6 +20,6 @@ export function databaseUrl(name: TestDatabase) {
 export async function freshDatabase(name: TestDatabase) {
   const { db, pool } = connect(databaseUrl(name));
   await migrate(db, { migrationsFolder: "drizzle" });
-  await db.execute("truncate companies, search_words cascade");
+  await db.execute("truncate companies, users, search_words cascade");
   return { db, pool };
 }

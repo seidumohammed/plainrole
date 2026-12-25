@@ -8,6 +8,9 @@ const port = 5691;
 // Leave this unset to use the browser from "npx playwright install chromium".
 const launchOptions = { executablePath: process.env.TEST_BROWSER_PATH };
 
+const desktop = devices["Desktop Chrome"];
+const phone = devices["Pixel 7"];
+
 export default defineConfig({
   testDir: "tests/e2e",
   globalSetup: "./tests/e2e/setup.ts",
@@ -21,9 +24,23 @@ export default defineConfig({
     launchOptions,
     screenshot: "only-on-failure",
   },
+  // The company tests publish jobs, and the browsing tests count them. So the
+  // browsing tests go first.
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testMatch: "browse.spec.ts", use: desktop },
+    { name: "phone", testMatch: "browse.spec.ts", use: phone },
+    {
+      name: "company desktop",
+      testMatch: "company.spec.ts",
+      dependencies: ["desktop", "phone"],
+      use: desktop,
+    },
+    {
+      name: "company phone",
+      testMatch: "company.spec.ts",
+      dependencies: ["desktop", "phone"],
+      use: phone,
+    },
   ],
   // The finished build, not the development server. Run "npm run build" first.
   webServer: {
@@ -32,6 +49,9 @@ export default defineConfig({
     env: {
       DATABASE_URL: databaseUrl("plainrole_e2e"),
       HOSTNAME: "127.0.0.1",
+      COMPANY_AREA: "on",
+      SITE_URL: `http://127.0.0.1:${port}`,
+      BETTER_AUTH_SECRET: "only-for-the-browser-tests-on-this-computer",
       PORT: String(port),
     },
     reuseExistingServer: false,

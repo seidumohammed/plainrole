@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "../src/db/client";
 import { companies, jobs, type Job } from "../src/db/schema";
+import { slugify } from "../src/lib/slug";
 import { markets, sampleCompanies, type Country } from "./companies";
 import {
   sampleBenefits,
@@ -13,11 +14,6 @@ import {
 const DAY = 86_400_000;
 const pick = <T>(list: readonly T[], index: number): T =>
   list[index % list.length]!;
-const slugify = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 const roundTo = (value: number, step: number) =>
   Math.round(value / step) * step;
 

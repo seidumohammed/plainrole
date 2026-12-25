@@ -16,9 +16,15 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["tests/db/**/*.test.ts"],
+          exclude: ["tests/db/company.test.ts"],
           // These files share one database, so they take turns.
           fileParallelism: false,
         },
+      },
+      {
+        extends: true,
+        // Has a database of its own, so it can run beside the others.
+        test: { name: "company", include: ["tests/db/company.test.ts"] },
       },
     ],
   },

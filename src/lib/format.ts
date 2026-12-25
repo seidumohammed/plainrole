@@ -56,7 +56,10 @@ export function formatPlace(
   const { workplace, city, country } = job;
   if (!workplace || !country) return "Not given";
   if (workplace === "remote") return `Remote, ${countryName(country)}`;
-  const place = `${city}, ${countryName(country)}`;
+  // Only a draft can be without a city.
+  const place = city
+    ? `${city}, ${countryName(country)}`
+    : countryName(country);
   return workplace === "hybrid" ? `${place} (part remote)` : place;
 }
 

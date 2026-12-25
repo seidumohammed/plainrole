@@ -1,15 +1,20 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   char,
   check,
   customType,
   date,
+  foreignKey,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -27,6 +32,10 @@ export const contract = pgEnum("contract", [
 ]);
 export const level = pgEnum("level", ["entry", "mid", "senior", "lead"]);
 export const payPeriod = pgEnum("pay_period", ["hour", "month", "year"]);
+
+export const role = pgEnum("role", ["owner", "recruiter", "hiring_manager"]);
+
+const moment = (name: string) => timestamp(name, { withTimezone: true });
 
 export const companies = pgTable("companies", {
   id: uuid().primaryKey().defaultRandom(),
@@ -81,6 +90,8 @@ export const jobs = pgTable(
       sql`((closes_on + 1)::timestamp at time zone time_zone)`,
     ),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // Goes up by one with every save, so an old form cannot undo newer work.
+    version: integer().notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -114,6 +125,8 @@ export const jobs = pgTable(
       .on(job.publishedAt.desc().nullsFirst(), job.id)
       .where(sql`${job.status} = 'open'`),
     index("jobs_company").on(job.companyId),
+    // Lets job_managers point at a job and its company together.
+    unique("jobs_id_company").on(job.id, job.companyId),
   ],
 );
 
@@ -126,5 +139,145 @@ export const searchWords = pgTable(
   ],
 );
 
+// The next four tables belong to Better Auth, which decides their columns.
+
+export const users = pgTable("users", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text(),
+  createdAt: moment("created_at").notNull().defaultNow(),
+  updatedAt: moment("updated_at").notNull().defaultNow(),
+});
+
+const ownedByUser = () =>
+  uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" });
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: ownedByUser(),
+    token: text().notNull().unique(),
+    expiresAt: moment("expires_at").notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    updatedAt: moment("updated_at").notNull().defaultNow(),
+  },
+  (session) => [index("sessions_user").on(session.userId)],
+);
+
+/** A way to sign in. Here that is always a password, stored as a hash. */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: ownedByUser(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    password: text(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: moment("access_token_expires_at"),
+    refreshTokenExpiresAt: moment("refresh_token_expires_at"),
+    scope: text(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    updatedAt: moment("updated_at").notNull().defaultNow(),
+  },
+  (account) => [
+    index("accounts_user").on(account.userId),
+    unique("accounts_provider_account").on(
+      account.providerId,
+      account.accountId,
+    ),
+  ],
+);
+
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: moment("expires_at").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    updatedAt: moment("updated_at").notNull().defaultNow(),
+  },
+  (row) => [index("verifications_identifier").on(row.identifier)],
+);
+
+/** Who works where. The user is the key, so nobody can be in two companies. */
+export const members = pgTable(
+  "members",
+  {
+    userId: ownedByUser().primaryKey(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    role: role().notNull(),
+    joinedAt: moment("joined_at").notNull().defaultNow(),
+  },
+  (member) => [
+    index("members_company").on(member.companyId),
+    unique("members_user_company").on(member.userId, member.companyId),
+  ],
+);
+
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    email: text().notNull(),
+    role: role().notNull(),
+    // Only a fingerprint of the link is kept. A stolen copy of this table
+    // cannot be used to join a company.
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: moment("expires_at").notNull(),
+    usedAt: moment("used_at"),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (row) => [
+    uniqueIndex("invitations_one_waiting")
+      .on(row.companyId, row.email)
+      .where(sql`${row.usedAt} is null`),
+  ],
+);
+
+/**
+ * The jobs a hiring manager may see. Both links include the company, so the
+ * database refuses to join a job to somebody from another company.
+ */
+export const jobManagers = pgTable(
+  "job_managers",
+  {
+    jobId: uuid("job_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    companyId: uuid("company_id").notNull(),
+  },
+  (row) => [
+    primaryKey({ columns: [row.jobId, row.userId] }),
+    foreignKey({
+      name: "job_managers_job",
+      columns: [row.jobId, row.companyId],
+      foreignColumns: [jobs.id, jobs.companyId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "job_managers_member",
+      columns: [row.userId, row.companyId],
+      foreignColumns: [members.userId, members.companyId],
+    }).onDelete("cascade"),
+    index("job_managers_user").on(row.userId, row.companyId),
+  ],
+);
+
+export type Role = (typeof role.enumValues)[number];
 export type Company = typeof companies.$inferSelect;
 export type Job = Omit<typeof jobs.$inferSelect, "search">;

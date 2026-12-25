@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   gt,
   lte,
@@ -22,6 +23,21 @@ export const isOpen = and(
   lte(jobs.publishedAt, sql`now()`),
   gt(jobs.closesAt, sql`now()`),
 );
+
+/** Jobs the public may read about. Drafts are treated as missing. */
+const isPublished = and(
+  ne(jobs.status, "draft"),
+  lte(jobs.publishedAt, sql`now()`),
+);
+
+// A company appears once it has published a job, and never before.
+const isPublic = (db: Database) =>
+  exists(
+    db
+      .select({ one: sql`1` })
+      .from(jobs)
+      .where(and(eq(jobs.companyId, companies.id), isPublished)),
+  );
 
 export const listed = {
   slug: jobs.slug,
@@ -45,21 +61,15 @@ export const listed = {
 export const newestFirst = [desc(jobs.publishedAt), asc(jobs.id)];
 
 // The search column is large and only useful inside the database.
-const { search, ...jobColumns } = getTableColumns(jobs);
+export const { search, ...jobColumns } = getTableColumns(jobs);
 
-/** A published job, open or closed. Drafts are treated as missing. */
+/** A published job, open or closed. */
 export async function getPublishedJob(db: Database, slug: string) {
   const [found] = await db
     .select({ job: jobColumns, company: companies })
     .from(jobs)
     .innerJoin(companies, eq(companies.id, jobs.companyId))
-    .where(
-      and(
-        eq(jobs.slug, slug),
-        ne(jobs.status, "draft"),
-        lte(jobs.publishedAt, sql`now()`),
-      ),
-    );
+    .where(and(eq(jobs.slug, slug), isPublished));
   return found ?? null;
 }
 
@@ -76,6 +86,7 @@ export function listCompanies(db: Database) {
     })
     .from(companies)
     .leftJoin(jobs, and(eq(jobs.companyId, companies.id), isOpen))
+    .where(isPublic(db))
     .groupBy(companies.id)
     .orderBy(asc(companies.name));
 }
@@ -84,7 +95,7 @@ export async function getCompany(db: Database, slug: string) {
   const [company] = await db
     .select()
     .from(companies)
-    .where(eq(companies.slug, slug));
+    .where(and(eq(companies.slug, slug), isPublic(db)));
   if (!company) return null;
   const open = await db
     .select(listed)
