@@ -1,7 +1,14 @@
 /** Sends waiting emails. */
 import type { Database } from "@/db/client";
 import { startWorker as start, wake } from "@/lib/worker";
-import { claimEmail, cleanUp, finishEmail, nextDue, tryLater } from "./outbox";
+import {
+  claimEmail,
+  cleanUp,
+  finishEmail,
+  nextDue,
+  stillTrue,
+  tryLater,
+} from "./outbox";
 import type { Send } from "./send";
 
 const DAY = 86_400_000;
@@ -15,6 +22,10 @@ export async function sendNext(db: Database, send: Send): Promise<boolean> {
     const why = message ? "too late to send" : "locked with another secret";
     console.error(`Email ${id} was given up: ${why}`);
     await finishEmail(db, id, "failed", why);
+    return true;
+  }
+  if (!(await stillTrue(db, id))) {
+    await finishEmail(db, id, "cancelled", "no longer true");
     return true;
   }
   const result = await send(id, email.recipient, message);

@@ -1,11 +1,22 @@
 /** The words of every email. Each is sent as plain text and as a page. */
+import type { Step } from "@/db/schema";
+import type { ListedJob } from "@/db/search";
+import { formatDate, formatPay, formatPlace, formatTime } from "@/lib/format";
 import { oneLine } from "@/lib/text";
 
-export type Message = { subject: string; text: string; html: string };
+export type Message = {
+  subject: string;
+  text: string;
+  html: string;
+  /** Where an answer goes, when a person should read it. */
+  replyTo?: string;
+  headers?: Record<string, string>;
+};
 
 type Parts = {
   subject: string;
   lines: string[];
+  items?: { title: string; link: string; facts: string[] }[];
   button?: { label: string; link: string };
   after?: string[];
 };
@@ -20,12 +31,21 @@ const safe = (text: string) =>
   );
 
 const paragraph = (text: string) =>
-  `<p style="margin:0 0 16px">${safe(text)}</p>`;
+  `<p style="margin:0 0 16px">${safe(text).replaceAll("\n", "<br>")}</p>`;
 
-function write({ subject, lines, button, after = [] }: Parts): Message {
+function write({
+  subject,
+  lines,
+  items = [],
+  button,
+  after = [],
+}: Parts): Message {
   const end = "Plainrole";
   const text = [
     ...lines,
+    ...items.map(({ title, link, facts }) =>
+      [title, ...facts, link].join("\n"),
+    ),
     ...(button ? [`${button.label}:\n${button.link}`] : []),
     ...after,
     end,
@@ -38,6 +58,12 @@ function write({ subject, lines, button, after = [] }: Parts): Message {
 <div style="max-width:520px;margin:0 auto">
 <h1 style="font-size:24px;line-height:1.25;margin:0 0 16px">${safe(subject)}</h1>
 ${lines.map(paragraph).join("\n")}
+${items
+  .map(
+    ({ title, link, facts }) =>
+      `<p style="margin:0 0 20px"><a href="${safe(link)}" style="color:#7a1f5c;font-weight:bold">${safe(title)}</a><br>${facts.map(safe).join("<br>")}</p>`,
+  )
+  .join("\n")}
 ${
   button
     ? `<p style="margin:24px 0"><a href="${link}" style="display:inline-block;padding:13px 22px;border-radius:8px;background:#7a1f5c;color:#ffffff;font-weight:bold;text-decoration:none">${safe(button.label)}</a></p>
@@ -205,3 +231,152 @@ export const companyBlockedMessage = (company: string, reason: string) =>
       `The reason: ${oneLine(reason)}`,
     ],
   });
+
+/** The words a recruiter sent with a move. The page is always linked. */
+export const movedMessage = (
+  title: string,
+  company: string,
+  body: string,
+  link: string,
+  replyTo: string,
+): Message => ({
+  // Never says the decision, because phones show a subject on a locked screen.
+  ...write({
+    subject: `Your application: ${oneLine(title)}`,
+    lines: body.split(/\n{2,}/),
+    button: { label: "See your application", link },
+    after: [
+      `${oneLine(company)} wrote this. An answer to this email goes to them.`,
+      warning,
+    ],
+  }),
+  replyTo,
+});
+
+export type Meeting = {
+  step: Step;
+  startsAt: Date;
+  timeZone: string;
+  place: string;
+};
+
+const meeting = (step: Step) => (step === "call" ? "call" : "interview");
+const when = ({ startsAt, timeZone }: Meeting) =>
+  formatTime(startsAt, timeZone);
+
+export const timeSetMessage = (
+  title: string,
+  company: string,
+  at: Meeting,
+  again: boolean,
+  link: string,
+  replyTo: string,
+): Message => ({
+  ...write({
+    subject: again
+      ? `New time for your ${meeting(at.step)}: ${oneLine(title)}`
+      : `Time for your ${meeting(at.step)}: ${oneLine(title)}`,
+    lines: [
+      again
+        ? `${oneLine(company)} has changed the time or place of your ${meeting(at.step)} about ${forJob(title, company)}. This one counts:`
+        : `${oneLine(company)} has set a time for your ${meeting(at.step)} about ${forJob(title, company)}.`,
+      `When: ${when(at)}`,
+      `Where: ${oneLine(at.place)}`,
+      "If this does not suit you, answer this email.",
+    ],
+    button: { label: "See your application", link },
+    after: [warning],
+  }),
+  replyTo,
+});
+
+export const reminderMessage = (
+  title: string,
+  company: string,
+  at: Meeting,
+  link: string,
+  replyTo: string,
+): Message => ({
+  ...write({
+    subject: `Reminder of your ${meeting(at.step)}: ${oneLine(title)}`,
+    lines: [
+      `Your ${meeting(at.step)} about ${forJob(title, company)} is soon.`,
+      `When: ${when(at)}`,
+      `Where: ${oneLine(at.place)}`,
+      "If you cannot come, answer this email.",
+    ],
+    button: { label: "See your application", link },
+    after: [warning],
+  }),
+  replyTo,
+});
+
+export const timeOffMessage = (
+  title: string,
+  company: string,
+  at: Meeting,
+  link: string,
+  replyTo: string,
+): Message => ({
+  ...write({
+    subject: `Cancelled: your ${meeting(at.step)} for ${oneLine(title)}`,
+    lines: [
+      `${oneLine(company)} has cancelled your ${meeting(at.step)} of ${when(at)}. Please do not go.`,
+      "Your private page shows how your application stands.",
+    ],
+    button: { label: "See your application", link },
+    after: [
+      `Do you have a question for ${oneLine(company)}? Answer this email.`,
+      warning,
+    ],
+  }),
+  replyTo,
+});
+
+export const confirmAlertMessage = (search: string, link: string) =>
+  write({
+    subject: "Confirm your job alert",
+    lines: [
+      "Somebody asked Plainrole to send new jobs to this email address. If it was you, confirm it.",
+      `The search: ${search}`,
+    ],
+    button: { label: "Check and confirm", link },
+    after: [
+      "The link works for 24 hours.",
+      "If it was not you, do nothing. You will get no jobs from us.",
+    ],
+  });
+
+export const alertMessage = (
+  search: string,
+  jobs: ListedJob[],
+  total: number,
+  links: { site: string; all: string; alert: string; stop: string },
+): Message => ({
+  ...write({
+    subject: `${total === 1 ? "1 new job" : `${total} new jobs`}: ${search}`,
+    lines: ["These jobs are new since we last looked for you."],
+    items: jobs.map((job) => ({
+      title: oneLine(job.title),
+      link: `${links.site}/jobs/${job.slug}`,
+      facts: [
+        oneLine(job.companyName),
+        formatPay(job),
+        formatPlace(job),
+        `Closes ${formatDate(job.closesOn!)}`,
+      ],
+    })),
+    button: { label: "See every job for this search", link: links.all },
+    after: [
+      ...(total > jobs.length
+        ? [`This email shows the newest ${jobs.length} of ${total}.`]
+        : []),
+      `You asked for this email. Stop it or see your alert here: ${links.alert}`,
+    ],
+  }),
+  // Mail programs show their own "Unsubscribe" button for these.
+  headers: {
+    "List-Unsubscribe": `<${links.stop}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  },
+});

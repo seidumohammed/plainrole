@@ -1,7 +1,14 @@
 import { resolve } from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { connect, type Database } from "../src/db/client";
-import { companies, emails, files, jobs, users } from "../src/db/schema";
+import {
+  alerts,
+  companies,
+  emails,
+  files,
+  jobs,
+  users,
+} from "../src/db/schema";
 
 /** Where the browser tests find the emails that the site sent. */
 export const MAIL = resolve(".mail/tests");
@@ -14,6 +21,7 @@ type TestDatabase =
   | "plainrole_email"
   | "plainrole_apply"
   | "plainrole_admin"
+  | "plainrole_notify"
   | "plainrole_e2e"
   | "plainrole_speed";
 
@@ -37,7 +45,7 @@ export async function freshDatabase(name: TestDatabase) {
   await migrate(db, { migrationsFolder: "drizzle" });
   await db.execute(
     `truncate companies, users, emails, files, search_words, admin_sessions,
-      admin_events, reports, job_refreshes, job_sources cascade`,
+      admin_events, reports, job_refreshes, job_sources, alerts cascade`,
   );
   return { db, pool };
 }
@@ -48,5 +56,6 @@ export async function emptyTables(db: Database) {
   await db.delete(companies);
   await db.delete(users);
   await db.delete(emails);
+  await db.delete(alerts);
   await db.delete(files);
 }

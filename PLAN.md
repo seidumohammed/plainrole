@@ -1,6 +1,6 @@
 # Plainrole: job site and hiring tool
 
-**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 6 are built. The live site at https://plainrole.onrender.com runs stage 5 and shows real remote jobs. The company area, applying and reviewing stay switched off there until launch.
+**Status, 26 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 7 and 9 are built. The live site at https://plainrole.onrender.com runs stages 1 to 6 and 9 and shows real remote jobs; stage 7 and the jobs in schools are not published yet. The company area, applying, reviewing and job alerts stay switched off there until launch.
 
 Plainrole is a job site and hiring tool for real companies and real applicants. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 

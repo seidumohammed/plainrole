@@ -64,6 +64,12 @@ Do this only when the launch list in `PLAN.md` says so. All steps are **yours**,
 
 If the secret or an email setting is missing, the new version does not start and its log says which one. `/healthz` fails, so Render keeps the previous version running. Changing `BETTER_AUTH_SECRET` later signs everyone out, and emails that are waiting at that moment are lost.
 
+## Switching on job alerts
+
+Alerts need email (steps 1 and 2 above) and these settings: `SITE_URL`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `VISITOR_ADDRESS_HEADER` and, last of all, `ALERTS` set to `on`. The company area can stay closed. Before this, write the privacy page (stage 8) and answer the data protection questions, because alerts store email addresses.
+
+Then ask for an alert with your own address, confirm it, and press "Unsubscribe" in your mail program when the first one arrives. The free server sleeps, so an alert goes when the daily visit or another visitor wakes it.
+
 ## Opening applications
 
 Do this only after stages 8 and 9 are finished and the company area works. All steps are **yours**.
@@ -88,7 +94,7 @@ Without storage or a scanner, the site refuses to start with `APPLICATIONS` on.
 
 ## Stopping the outside jobs
 
-`OUTSIDE_JOBS` lists the platforms, such as `himalayas,jobicy`. Leave a name out to stop reading that platform, or set it to `off` in Render to stop them all. No new jobs are read. Those already shown disappear as they close.
+`OUTSIDE_JOBS` lists the platforms, such as `himalayas,jobicy,teaching-vacancies`. Teaching Vacancies allows reuse only while nobody is charged for hiring through its jobs, so leave it out before charging anybody. Leave a name out to stop reading that platform, or set it to `off` in Render to stop them all. No new jobs are read. Those already shown disappear as they close.
 
 ## Things to watch
 

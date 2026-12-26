@@ -5,8 +5,20 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { LONGEST_NOTE, readStep } from "@/applications/steps";
-import { addNote, moveApplicant, removeNote } from "@/company/applicants";
+import { LONGEST_NOTE, LONGEST_PLACE, readStep } from "@/applications/steps";
+import {
+  anyPart,
+  EMAILED,
+  LONGEST_EMAIL,
+  unknownPart,
+} from "@/applications/templates";
+import {
+  addNote,
+  moveApplicant,
+  removeNote,
+  stopMoveEmail,
+} from "@/company/applicants";
+import { cancelTime, setTime } from "@/company/appointments";
 import {
   addJob,
   chooseManagers,
@@ -25,13 +37,15 @@ import {
   saveCompany,
   startCompany,
 } from "@/company/team";
+import { saveTemplate } from "@/company/templates";
 import { getDb } from "@/db";
 import { discreetly } from "@/db/errors";
 import { wakeWorker } from "@/email/worker";
 import { readCompanyForm } from "@/lib/company-form";
-import { readJobForm } from "@/lib/job-form";
+import { isDay, readJobForm } from "@/lib/job-form";
+import { isTimeZone } from "@/lib/places";
 import { refresh, refreshPublicPages } from "@/lib/stored-pages";
-import { manyLines, readField, type FieldErrors } from "@/lib/text";
+import { manyLines, oneLine, readField, type FieldErrors } from "@/lib/text";
 
 export type FormState = {
   errors: FieldErrors;
@@ -120,10 +134,117 @@ export async function moveApplicantAction(
   const from = readStep(seen);
   const to = readStep(readField(form, "step"));
   if (!from || !to) return { errors: { step: "Choose a step." } };
-  const moved = await moveApplicant(getDb(), member, String(id), from, to);
+  const email = readField(form, "email") === "yes" && to !== "new";
+  const words = email ? manyLines(readField(form, "words")) : null;
+  const wrong = words === null ? null : wrongWords(words);
+  if (words === "") return { errors: { words: "Write the email first." } };
+  const left = words && anyPart(words);
+  if (wrong || left)
+    return {
+      errors: { words: wrong ?? `Fill in ${left} before you send this.` },
+    };
+  const moved = await discreetly(
+    moveApplicant(getDb(), member, String(id), from, to, words),
+  );
   if (moved.result === "missing")
     return { errors: {}, message: "This application no longer exists." };
+  if (moved.result === "too many") return { errors: {}, message: tooMany };
+  wakeWorker();
   redirect(`${applicantPage(jobId, id)}?done=${moved.result}`);
+}
+
+const tooMany =
+  "Nothing was changed. This person was sent too many emails in the last hour. Try again later, or move them without an email.";
+
+const wrongWords = (words: string) =>
+  words.length > LONGEST_EMAIL
+    ? `Keep the email to ${LONGEST_EMAIL} characters or fewer.`
+    : null;
+
+const timeProblems = {
+  missing: "This application no longer exists.",
+  changed:
+    "Nothing was changed, because a colleague changed the time while you were deciding. Open the page again to see it.",
+  "wrong step": "This person is no longer at a step that has a time.",
+  "too soon": "Choose a time at least an hour from now.",
+  "too far": "Choose a time within a year from now.",
+  "too many": tooMany,
+};
+
+export async function setTimeAction(
+  jobId: string,
+  id: string,
+  seen: string | null,
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const member = await requireMember("move applicants");
+  const day = readField(form, "day");
+  const time = readField(form, "time");
+  const timeZone = readField(form, "timeZone");
+  const place = oneLine(readField(form, "place"));
+  const errors: FieldErrors = {};
+  if (!isDay(day)) errors.day = "Choose a day.";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) errors.time = "Enter a time.";
+  if (!isTimeZone(timeZone)) errors.timeZone = "Choose a time zone.";
+  if (!place) errors.place = "Say where, or how.";
+  if (place.length > LONGEST_PLACE)
+    errors.place = `Keep this to ${LONGEST_PLACE} characters or fewer.`;
+  if (Object.keys(errors).length > 0) return { errors };
+  const result = await discreetly(
+    setTime(getDb(), member, String(id), seen && String(seen), {
+      day,
+      time,
+      timeZone,
+      place,
+    }),
+  );
+  if (result === "too soon" || result === "too far")
+    return { errors: { day: timeProblems[result] } };
+  if (result !== "set") return { errors: {}, message: timeProblems[result] };
+  wakeWorker();
+  redirect(`${applicantPage(jobId, id)}?done=time`);
+}
+
+export async function cancelTimeAction(
+  jobId: string,
+  id: string,
+  seen: string,
+) {
+  const member = await requireMember("move applicants");
+  const result = await discreetly(
+    cancelTime(getDb(), member, String(id), String(seen)),
+  );
+  wakeWorker();
+  redirect(`${applicantPage(jobId, id)}?done=${result.replace(" ", "-")}`);
+}
+
+export async function stopEmailAction(jobId: string, id: string) {
+  const member = await requireMember("move applicants");
+  await stopMoveEmail(getDb(), member, String(id));
+  redirect(`${applicantPage(jobId, id)}?done=stopped`);
+}
+
+export async function saveTemplateAction(
+  step: string,
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const member = await requireMember("move applicants");
+  const found = EMAILED.find((one) => one === step);
+  if (!found) return { errors: {} };
+  const usual = readField(form, "usual") === "yes";
+  const words = usual ? "" : manyLines(readField(form, step));
+  const unknown = unknownPart(words);
+  const problem =
+    wrongWords(words) ??
+    (unknown
+      ? `${unknown} is not filled in. Use {name}, {job} or {company}.`
+      : null);
+  if (problem) return { errors: { [step]: problem } };
+  await discreetly(saveTemplate(getDb(), member, found, words));
+  revalidatePath("/company/emails");
+  redirect(`/company/emails?done=${found}`);
 }
 
 export async function addNoteAction(

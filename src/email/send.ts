@@ -26,7 +26,7 @@ export function resend(
   from: string,
   address = "https://api.resend.com/emails",
 ): Send {
-  return async (id, to, { subject, text, html }) => {
+  return async (id, to, { subject, text, html, replyTo, headers }) => {
     let answer: Response;
     try {
       answer = await fetch(address, {
@@ -36,7 +36,15 @@ export function resend(
           "Content-Type": "application/json",
           "Idempotency-Key": id,
         },
-        body: JSON.stringify({ from, to: [to], subject, text, html }),
+        body: JSON.stringify({
+          from,
+          to: [to],
+          subject,
+          text,
+          html,
+          reply_to: replyTo,
+          headers,
+        }),
         signal: AbortSignal.timeout(SLOWEST),
         redirect: "error",
       });

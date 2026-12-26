@@ -21,7 +21,6 @@ export const CATEGORIES = {
       data_analysis: "Data analysis",
       data_engineering: "Data engineering",
       machine_learning: "Machine learning and AI",
-      ai_training: "AI training and labelling",
     },
   },
   design: {
@@ -118,6 +117,11 @@ export const CATEGORIES = {
       retail: "Shops",
     },
   },
+  // Left out of every list until somebody asks for it. See isAiTraining.
+  ai_training: {
+    label: "AI training",
+    kinds: { ai_training: "AI training and labelling" },
+  },
   other: { label: "Everything else", kinds: { other: "Other work" } },
 } as const satisfies Record<
   string,
@@ -151,6 +155,54 @@ const byKind = new Map(
   ),
 );
 
+/**
+ * Companies that hire freelancers by the thousand to train AI. Their titles
+ * say "Lawyer" or "Surgeon", so the title alone does not show what the work is.
+ */
+const aiTrainers = new Set([
+  "alignerr",
+  "appen",
+  "dataannotation",
+  "invisible technologies",
+  "labelbox",
+  "mercor",
+  "micro1",
+  "mindrift",
+  "oneforma",
+  "outlier",
+  "outlier ai",
+  "prolific",
+  "rise data labs",
+  "scale ai",
+  "surge ai",
+  "telus digital ai",
+  "toloka",
+  "turing",
+  "volga partners",
+  "xperteez technology",
+]);
+const trainsAi =
+  /\bAI[- ](training|trainer) (data|platform|project|task)|\b(train|evaluate|improve|teach)(ing)? (\w+ ){0,3}(AI|LLM|large language)( \w+)? (models?|systems?)\b/i;
+
+/**
+ * Freelance work that trains or checks AI. A person on the staff of such a
+ * company does something else, and so does an engineer who builds the models.
+ */
+export function isAiTraining(job: {
+  title: string;
+  employer: string;
+  description: string;
+  hours?: string;
+  contract?: string;
+}): boolean {
+  if (guessKind(job.title) === "ai_training") return true;
+  if (job.contract ? job.contract !== "contractor" : job.hours === "full_time")
+    return false;
+  return (
+    aiTrainers.has(job.employer.toLowerCase()) || trainsAi.test(job.description)
+  );
+}
+
 /** The label and category of a kind, or undefined when there is no such kind. */
 export const findKind = (kind: string) => byKind.get(kind);
 
@@ -162,15 +214,15 @@ export const kindOptions = [...byKind].map(([value, { label, group }]) => ({
 
 // Read from top to bottom, so special cases stand above general words.
 const rules: [RegExp, string][] = [
+  [
+    /annotat|label(l)?ing|\bai (video |content |data )?(train(er|ing)|evaluat|tutor)|\bllm (train|evaluat)|\brater\b/,
+    "ai_training",
+  ],
   [/business develop/, "partnerships"],
   [/\baccount (exec|manag|director)/, "account_management"],
   [/\bsales\b(?! ?force)/, "sales"],
   [/product (manager|owner)/, "product_management"],
   [/media (buyer|planner|supervisor)|google ads/, "marketing"],
-  [
-    /annotat|label(l)?ing|\bai (video |content |data )?(train(er|ing)|evaluat|tutor)|\bllm (train|evaluat)|\brater\b/,
-    "ai_training",
-  ],
   [/translat|interpret(er|ing)|locali[sz]ation|linguist/, "translation"],
   [
     /teacher|tutor|instructor|\bteaching\b|faculty|lecturer|professor|curriculum|trainer\b/,

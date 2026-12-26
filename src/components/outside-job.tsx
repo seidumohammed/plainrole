@@ -7,7 +7,7 @@ import {
   levelLabel,
 } from "@/lib/format";
 import { findKind } from "@/lib/categories";
-import { sourceLabel } from "@/sources/names";
+import { sourceLabel, sourceLicence } from "@/sources/names";
 import { FactLine } from "./fact-line";
 import { Until } from "./until";
 
@@ -53,6 +53,7 @@ export function OutsideJob({
   title?: "h1" | "h3";
 }) {
   const platform = sourceLabel(job.source!);
+  const licence = sourceLicence(job.source!);
   const closed = (
     <p className="closed-note">
       <strong>This job has closed.</strong>
@@ -87,25 +88,39 @@ export function OutsideJob({
       <div className="job-body">
         <div>
           <Description text={job.description!} />
+          {licence && (
+            <p className="quiet">
+              Contains public sector information licensed under the{" "}
+              <a href={licence.link}>{licence.name}</a>.
+            </p>
+          )}
         </div>
         <aside aria-label="More about this job">
           <dl className="details">
             <dt>Kind of work</dt>
             <dd>{findKind(job.kind!)?.label ?? "Other work"}</dd>
-            <dt>Who can apply</dt>
-            <dd>
-              {job.workplace === "remote_worldwide"
-                ? "People in any country"
-                : `People in ${countryList(job.remoteCountries)}`}
-            </dd>
+            {!job.country && (
+              <>
+                <dt>Who can apply</dt>
+                <dd>
+                  {job.workplace === "remote_worldwide"
+                    ? "People in any country"
+                    : `People in ${countryList(job.remoteCountries)}`}
+                </dd>
+              </>
+            )}
             {job.contract && (
               <>
                 <dt>Contract</dt>
                 <dd>{contractLabel[job.contract]}</dd>
               </>
             )}
-            <dt>Level</dt>
-            <dd>{levelLabel[job.level]}</dd>
+            {job.level && (
+              <>
+                <dt>Level</dt>
+                <dd>{levelLabel[job.level]}</dd>
+              </>
+            )}
             <dt>Last checked</dt>
             <dd>{formatDate(job.checkedAt!.toISOString().slice(0, 10))}</dd>
           </dl>

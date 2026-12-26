@@ -48,9 +48,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <footer className="site-footer">
           <p>
             Some jobs come from{" "}
-            {Object.values(sources).map(({ label, home }, n) => (
+            {Object.values(sources).map(({ label, home }, n, all) => (
               <Fragment key={home}>
-                {n > 0 && " and "}
+                {n > 0 && (n < all.length - 1 ? ", " : " and ")}
                 <a href={home}>{label}</a>
               </Fragment>
             ))}

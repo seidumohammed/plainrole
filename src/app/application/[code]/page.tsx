@@ -7,7 +7,7 @@ import { readLink } from "@/applications/links";
 import { stepForApplicant } from "@/applications/steps";
 import { NewCvForm } from "@/components/apply-forms";
 import { getDb } from "@/db";
-import { dayIn, formatDate } from "@/lib/format";
+import { dayIn, formatDate, formatTime } from "@/lib/format";
 import { areaIsOpen } from "@/lib/settings";
 import { confirmAction } from "./actions";
 
@@ -110,6 +110,15 @@ export default async function ApplicationPage({
       {found.fileStatus && (
         <p className="job-company">
           {stepForApplicant(found.step, found.company)}
+        </p>
+      )}
+      {found.fileStatus && found.time && (
+        <p>
+          <strong>
+            {formatTime(found.time.startsAt, found.time.timeZone)}
+          </strong>
+          <br />
+          {found.time.place}
         </p>
       )}
       <dl className="details">

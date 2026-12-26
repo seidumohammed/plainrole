@@ -77,6 +77,8 @@ async function save(db: Database, found: OutsideJob[]): Promise<number> {
     "currency",
     "payPeriod",
     "workplace",
+    "city",
+    "country",
     "remoteCountries",
     "closesOn",
   ] as const;
@@ -165,7 +167,7 @@ export async function refresh(db: Database, source: Source): Promise<boolean> {
         sql`${jobs.workplace}::text = 'remote_worldwide' desc`,
         ...newestFirst,
       )
-      .limit(MOST);
+      .limit(source.most ?? MOST);
     // A hidden job stays, or it would come back tomorrow without the mark.
     await remove(and(isNull(jobs.hiddenAt), notInArray(jobs.id, kept)));
 

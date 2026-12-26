@@ -17,7 +17,7 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["tests/db/**/*.test.ts"],
-          exclude: ["company", "email", "apply", "admin"].map(
+          exclude: ["company", "email", "apply", "admin", "notify"].map(
             (name) => `tests/db/${name}.test.ts`,
           ),
           // These files share one database, so they take turns.
@@ -40,6 +40,10 @@ export default defineConfig({
       {
         extends: true,
         test: { name: "admin", include: ["tests/db/admin.test.ts"] },
+      },
+      {
+        extends: true,
+        test: { name: "notify", include: ["tests/db/notify.test.ts"] },
       },
     ],
   },

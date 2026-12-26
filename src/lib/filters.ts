@@ -12,7 +12,7 @@ export type Filters = {
   kinds: string[];
   hours: Job["hours"][];
   contract: (typeof CONTRACTS)[number][];
-  level: Job["level"][];
+  level: (typeof LEVELS)[number][];
   /** Currency and period together, because pay is never converted. */
   pay: { currency: string; period: NonNullable<Job["payPeriod"]> } | null;
   payMin: number | null;

@@ -202,7 +202,7 @@ export async function invite(
         roleLabel[role],
         `${siteUrl()}/invite/${token}`,
       ),
-      member.companyId,
+      { companyId: member.companyId },
     );
     if (!emailId) return "too many";
     const [earlier] = await tx

@@ -14,6 +14,7 @@ import { searchJobs } from "@/db/search";
 import { readFilters } from "@/lib/filters";
 import { himalayas } from "@/sources/himalayas";
 import { jobicy } from "@/sources/jobicy";
+import { teachingVacancies } from "@/sources/teaching-vacancies";
 import {
   nextRefreshDue,
   refresh,
@@ -23,6 +24,7 @@ import {
 import { emptyTables, freshDatabase } from "../databases";
 import { outside, pretendSource } from "../himalayas";
 import { jobicyJob, pretendJobicy } from "../jobicy";
+import { pretendTeaching, schoolJob } from "../teaching-vacancies";
 
 let { db, pool } = {} as Awaited<ReturnType<typeof freshDatabase>>;
 const run = (pages: Parameters<typeof pretendSource>[0]) =>
@@ -281,5 +283,46 @@ describe("several platforms", () => {
       .set({ finishedAt: sql`now() - interval '1 day'` });
     expect(await staleSources(db, ["himalayas"])).toEqual(["himalayas"]);
     expect(await staleSources(db, [])).toEqual([]);
+  });
+});
+
+describe("jobs in schools", () => {
+  it("are saved on site, checked by name, and removed when gone", async () => {
+    const [one, two] = [
+      schoolJob("one"),
+      schoolJob("two", { title: "Cleaner", occupationalCategory: "x" }),
+    ];
+    const run = (service: ReturnType<typeof pretendTeaching>) =>
+      refresh(db, teachingVacancies(service.ask, 0));
+    await run(pretendTeaching([one, two]));
+    const find = async (values: Parameters<typeof readFilters>[0]) =>
+      (await searchJobs(db, readFilters(values))).jobs.map((j) => j.title);
+    expect(await find({ work: "on_site", place: "GB:Leeds" })).toHaveLength(2);
+
+    await makeDue();
+    // Both have left the newest pages, and one is still there by name.
+    const service = pretendTeaching([], { one });
+    await run(service);
+    expect(service.asked).toContain("jobs/two.json");
+    expect(await titles()).toEqual(["Maths Teacher"]);
+  });
+});
+
+describe("AI training jobs", () => {
+  it("are listed only when somebody picks them", async () => {
+    await run({
+      newest: [
+        [outside("one"), outside("two", { title: "AI Trainer (Maths)" })],
+      ],
+    });
+    const search = (values: Parameters<typeof readFilters>[0]) =>
+      searchJobs(db, readFilters(values));
+    const usual = await search({});
+    expect(usual.jobs.map((j) => j.title)).toEqual(["Product Designer"]);
+    expect(usual.choices.total).toBe(1);
+    expect(usual.choices.counts["category:ai_training"]).toBe(1);
+    expect((await search({ q: "trainer" })).choices.total).toBe(0);
+    const picked = await search({ category: "ai_training" });
+    expect(picked.jobs.map((j) => j.title)).toEqual(["AI Trainer (Maths)"]);
   });
 });

@@ -96,7 +96,8 @@ export const jobs = pgTable(
     // One of the kinds in lib/categories.ts.
     kind: text(),
     contract: contract().default("permanent"),
-    level: level().notNull().default("mid"),
+    // Only a job from another site can be without one.
+    level: level().default("mid"),
 
     // The four facts. A draft may leave them empty, a published job may not.
     // Pay is in the smallest unit of the currency, such as pence.
@@ -141,7 +142,8 @@ export const jobs = pgTable(
         and ${job.workplace} is not null and ${job.closesOn} is not null
         and ${job.publishedAt} is not null and ${job.kind} is not null
         and (${job.source} is not null
-          or (${job.hours} is not null and ${job.contract} is not null))
+          or (${job.hours} is not null and ${job.contract} is not null
+            and ${job.level} is not null))
       )`,
     ),
     check(
@@ -299,6 +301,12 @@ export const emailKind = pgEnum("email_kind", [
   "cv_refused",
   "company_approved",
   "company_blocked",
+  "moved",
+  "appointment_set",
+  "appointment_off",
+  "appointment_reminder",
+  "confirm_alert",
+  "alert",
 ]);
 
 export const emailStatus = pgEnum("email_status", [
@@ -319,6 +327,17 @@ export const emails = pgTable(
     companyId: uuid("company_id").references(() => companies.id, {
       onDelete: "cascade",
     }),
+    // What caused the email, if it must still be true when the email goes.
+    eventId: uuid("event_id").references(() => applicationEvents.id, {
+      onDelete: "cascade",
+    }),
+    appointmentId: uuid("appointment_id").references(() => appointments.id, {
+      onDelete: "cascade",
+    }),
+    // Stopping an alert deletes it, and its waiting emails with it.
+    alertId: uuid("alert_id").references(() => alerts.id, {
+      onDelete: "cascade",
+    }),
     // The locked text. Only a waiting email has one.
     sealed: text(),
     status: emailStatus().notNull().default("waiting"),
@@ -335,6 +354,13 @@ export const emails = pgTable(
       .where(sql`${email.status} = 'waiting'`),
     index("emails_recent").on(email.recipient, email.kind, email.createdAt),
     index("emails_company").on(email.companyId, email.createdAt),
+    index("emails_alert").on(email.alertId),
+    // One event sends one email of each kind, whatever the code does.
+    uniqueIndex("emails_once_for_event").on(email.eventId, email.kind),
+    uniqueIndex("emails_once_for_appointment").on(
+      email.appointmentId,
+      email.kind,
+    ),
     check(
       "emails_text_only_while_waiting",
       sql`(${email.status} = 'waiting') = (${email.sealed} is not null)`,
@@ -447,7 +473,13 @@ export const applications = pgTable(
   ],
 );
 
-export const eventKind = pgEnum("event_kind", ["moved", "opened_cv", "note"]);
+export const eventKind = pgEnum("event_kind", [
+  "moved",
+  "opened_cv",
+  "note",
+  "set_time",
+  "cancelled_time",
+]);
 
 /**
  * What the company did with an application: who moved it, who opened the CV,
@@ -486,6 +518,77 @@ export const applicationEvents = pgTable(
       "application_events_notes",
       sql`(${event.kind} = 'note') = (${event.note} is not null)`,
     ),
+  ],
+);
+
+/**
+ * A time for a call or an interview. A row is never changed, only ended, so
+ * the applicant's page can show how things stood half an hour ago.
+ */
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    step: step().notNull(),
+    startsAt: moment("starts_at").notNull(),
+    timeZone: text("time_zone").notNull(),
+    // An address, a link or a phone number.
+    place: text().notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    endedAt: moment("ended_at"),
+    // Moving the applicant back brings only such a time back.
+    endedByMove: boolean("ended_by_move").notNull().default(false),
+  },
+  (row) => [
+    uniqueIndex("appointments_one_at_a_time")
+      .on(row.applicationId)
+      .where(sql`${row.endedAt} is null`),
+    index("appointments_history").on(row.applicationId, row.createdAt),
+    check("appointments_steps", sql`${row.step} in ('call', 'interview')`),
+  ],
+);
+
+/** A company's own words for the email that goes with a step. */
+export const templates = pgTable(
+  "templates",
+  {
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    step: step().notNull(),
+    body: text().notNull(),
+  },
+  (row) => [primaryKey({ columns: [row.companyId, row.step] })],
+);
+
+/** A search whose new jobs are emailed to somebody who asked for them. */
+export const alerts = pgTable(
+  "alerts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    email: text().notNull(),
+    // The search as it stands in the address of the job list.
+    query: text().notNull(),
+    everyDays: integer("every_days").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    confirmedAt: moment("confirmed_at"),
+    // Jobs that came before this moment were already looked at.
+    seenUntil: moment("seen_until").notNull().defaultNow(),
+    nextAt: moment("next_at"),
+  },
+  (row) => [
+    uniqueIndex("alerts_once")
+      .on(row.email, row.query)
+      .where(sql`${row.confirmedAt} is not null`),
+    index("alerts_due").on(row.nextAt),
+    check(
+      "alerts_run_once_confirmed",
+      sql`(${row.confirmedAt} is null) = (${row.nextAt} is null)`,
+    ),
+    check("alerts_lower_email", sql`${row.email} = lower(${row.email})`),
   ],
 );
 

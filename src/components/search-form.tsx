@@ -182,12 +182,13 @@ export function SearchForm({
             )}
             {countries.map(({ country, name, jobs }) =>
               cities(country).length === 0 ? (
-                <option key={country} value={country}>
+                // A browser can spell a country name differently from the server.
+                <option key={country} value={country} suppressHydrationWarning>
                   {name} ({jobs})
                 </option>
               ) : (
                 <optgroup key={country} label={name}>
-                  <option value={country}>
+                  <option value={country} suppressHydrationWarning>
                     All of {name} ({jobs})
                   </option>
                   {cities(country).map((option) => (

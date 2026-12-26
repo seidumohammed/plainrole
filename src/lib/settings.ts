@@ -8,6 +8,9 @@ export const areaIsOpen = () => process.env.COMPANY_AREA === "on";
 export const applicationsAreOpen = () =>
   areaIsOpen() && process.env.APPLICATIONS === "on";
 
+/** Job alerts need email, but not the company area. */
+export const alertsAreOpen = () => process.env.ALERTS === "on";
+
 /**
  * The platforms whose jobs are shown beside our own, such as
  * "himalayas,jobicy". A name with a mistake in it stops the start.

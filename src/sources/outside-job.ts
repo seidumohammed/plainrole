@@ -1,7 +1,7 @@
 /** What every job from another site must pass before we show it. */
 import { createHash } from "node:crypto";
 import type { Contract, Hours, jobs, Level, PayPeriod } from "@/db/schema";
-import { guessKind } from "@/lib/categories";
+import { guessKind, isAiTraining } from "@/lib/categories";
 import { dayIn, smallUnits } from "@/lib/format";
 import { CURRENCIES, countryCode } from "@/lib/places";
 import { slugify } from "@/lib/slug";
@@ -15,6 +15,8 @@ export type OutsideJob = Omit<
 
 export type Source = {
   name: SourceName;
+  /** The most jobs we keep from it, if fewer than usual. */
+  most?: number;
   /** The jobs as the site gives them, a page at a time. */
   pages: () => AsyncGenerator<unknown[]>;
   /** One of those jobs in our own form, or null when we cannot show it. */
@@ -60,25 +62,30 @@ export type Facts = {
   description: string;
   /** The site's own words for the kind of work, the narrowest first. */
   categories: string[];
+  /** Our own kind of work, when the site leaves no doubt. */
+  kind?: string;
   payMin: number | null;
   payMax: number | null;
   currency: unknown;
   payPeriod: PayPeriod | undefined;
-  level: Level | undefined;
+  /** Null for a site that never gives one. */
+  level: Level | null | undefined;
   hours: Hours | undefined;
   contract: Contract | undefined;
-  /** Country names. An empty list means that anybody anywhere can apply. */
-  countries: string[];
+  /** For work on site. */
+  place?: { city: string; country: string };
+  /** For remote work: names. An empty list means people in any country. */
+  countries?: string[];
   published: Date;
   expires: Date;
 };
 
 /** Null when a fact is missing or unclear. We never guess one. */
 export function makeJob(facts: Facts, now: Date): OutsideJob | null {
-  const { source, sourceId, link, payPeriod, level, contract } = facts;
+  const { source, sourceId, link, payPeriod, level, contract, place } = facts;
   const title = plainLine(facts.title).slice(0, 150);
   const employer = plainLine(facts.employer).slice(0, 100);
-  if (!title || !employer || notAJob.test(title)) return null;
+  if (!sourceId || !title || !employer || notAJob.test(title)) return null;
   // Platforms sometimes label a job wrongly. The employer wrote the title.
   const saysPart = /\bpart[- ]?time\b/i.test(title);
   const saysFull = /\bfull[- ]?time\b/i.test(title);
@@ -100,9 +107,11 @@ export function makeJob(facts: Facts, now: Date): OutsideJob | null {
   const [payMin, payMax] = [Math.round(low * unit), Math.round(high * unit)];
   if (low < limits[0] || high < low || high > limits[1] || payMax > 2e9)
     return null;
-  if (!level || (!hours && !contract)) return null;
+  if (level === undefined || (!hours && !contract)) return null;
 
-  const codes = [...new Set(facts.countries.map(countryCode))];
+  // Exactly one of the two, or the site told us nothing about the place.
+  if (!place === !facts.countries) return null;
+  const codes = [...new Set((facts.countries ?? []).map(countryCode))];
   // Naming fewer countries than the job does would be wrong too.
   if (codes.includes(null)) return null;
 
@@ -128,11 +137,10 @@ export function makeJob(facts: Facts, now: Date): OutsideJob | null {
     status: "open",
     title,
     summary: plainLine(facts.excerpt).slice(0, 500),
-    kind: guessKind(
-      title,
-      facts.categories[0] ?? "",
-      facts.categories[1] ?? "",
-    ),
+    kind: isAiTraining({ title, employer, description, hours, contract })
+      ? "ai_training"
+      : (facts.kind ??
+        guessKind(title, facts.categories[0] ?? "", facts.categories[1] ?? "")),
     // The source gives one or the other. We do not guess what it leaves out.
     hours: hours ?? null,
     contract: contract ?? null,
@@ -141,7 +149,9 @@ export function makeJob(facts: Facts, now: Date): OutsideJob | null {
     payMax,
     currency,
     payPeriod,
-    workplace: codes.length ? "remote" : "remote_worldwide",
+    workplace: place ? "on_site" : codes.length ? "remote" : "remote_worldwide",
+    city: place ? plainLine(place.city).slice(0, 60) : null,
+    country: place?.country ?? null,
     remoteCountries: (codes as string[]).sort(),
     closesOn,
     timeZone: "UTC",

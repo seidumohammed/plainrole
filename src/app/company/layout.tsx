@@ -20,6 +20,9 @@ export default async function CompanyLayout({
         {member && member.standing !== "blocked" && (
           <nav aria-label="Company">
             <Link href="/company">Jobs</Link>
+            {can(member.role, "move applicants") && (
+              <Link href="/company/emails">Emails</Link>
+            )}
             <Link href="/company/team">Team</Link>
             {can(member.role, "edit company") && (
               <Link href="/company/details">Details</Link>

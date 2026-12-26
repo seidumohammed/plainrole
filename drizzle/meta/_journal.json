@@ -57,6 +57,20 @@
       "when": 1798229235887,
       "tag": "0007_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798266215857,
+      "tag": "0008_automatic_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798266699808,
+      "tag": "0009_jobs_on_site",
+      "breakpoints": true
     }
   ]
 }

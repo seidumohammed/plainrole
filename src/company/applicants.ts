@@ -3,71 +3,33 @@
  * signed-in member first, and gets the company from there. Somebody else's
  * applicant and one who does not exist give the same empty answer.
  */
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  exists,
-  isNotNull,
-  ne,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, sql } from "drizzle-orm";
+import { applicationLink } from "@/applications/links";
+import { stepShown } from "@/applications/shown";
 import type { Store } from "@/applications/store";
 import type { Database } from "@/db/client";
 import {
   applicationEvents,
   applications,
-  companies,
+  emails,
   files,
-  jobManagers,
+  jobs,
   type Step,
 } from "@/db/schema";
+import { movedMessage } from "@/email/messages";
+import { addEmail, cancelEmails, inHalfAnHour } from "@/email/outbox";
+import {
+  bringTimeBack,
+  emailColumns,
+  endTime,
+  getTime,
+  TooManyEmails,
+} from "./appointments";
 import { isId } from "./errors";
+import { within } from "./reach";
 import { insist, type Member } from "./roles";
 
 export const PAGE_SIZE = 50;
-
-/**
- * The only definition of the applicants a member can reach. A hiring manager
- * who is taken off a job loses its applicants with the next click. Nobody at
- * a company sees an application before its email address is confirmed.
- */
-function within(db: Pick<Database, "select">, member: Member) {
-  const own = and(
-    eq(applications.companyId, member.companyId),
-    isNotNull(applications.confirmedAt),
-    // A blocked company loses its applicants at once, whoever is signed in.
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(companies)
-        .where(
-          and(
-            eq(companies.id, applications.companyId),
-            ne(companies.standing, "blocked"),
-          ),
-        ),
-    ),
-  );
-  if (member.role !== "hiring_manager") return own;
-  return and(
-    own,
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(jobManagers)
-        .where(
-          and(
-            eq(jobManagers.jobId, applications.jobId),
-            eq(jobManagers.companyId, applications.companyId),
-            eq(jobManagers.userId, member.userId),
-          ),
-        ),
-    ),
-  );
-}
 
 /** How many people are at each step of one job. */
 export async function countSteps(db: Database, member: Member, jobId: string) {
@@ -122,27 +84,39 @@ export async function getApplicant(db: Database, member: Member, id: string) {
       phone: applications.phone,
       answers: applications.answers,
       step: applications.step,
+      // What the applicant has been told, which can be an earlier step.
+      stepKnown: stepShown,
+      jobTimeZone: jobs.timeZone,
       confirmedAt: applications.confirmedAt,
       fileName: files.name,
       fileStatus: files.status,
     })
     .from(applications)
+    .innerJoin(jobs, eq(jobs.id, applications.jobId))
     .leftJoin(files, eq(files.applicationId, applications.id))
     .where(and(eq(applications.id, id), within(db, member)));
   if (!found) return null;
-  const history = await db
-    .select()
-    .from(applicationEvents)
-    .where(eq(applicationEvents.applicationId, id))
-    .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id));
-  return { ...found, history };
+  const [events, time] = await Promise.all([
+    db
+      .select({ event: applicationEvents, email: emailColumns })
+      .from(applicationEvents)
+      .leftJoin(emails, eq(emails.eventId, applicationEvents.id))
+      .where(eq(applicationEvents.applicationId, id))
+      .orderBy(desc(applicationEvents.createdAt), desc(applicationEvents.id)),
+    getTime(db, id),
+  ]);
+  const history = events.map(({ event, email }) => ({ ...event, email }));
+  return { ...found, history, time };
 }
 
-export type Moved = { result: "moved" | "missing" | "changed" };
+export type Moved = { result: "moved" | "missing" | "changed" | "too many" };
 
 /**
  * Moves somebody to another step. `from` is the step the person deciding saw.
  * If a colleague moved the applicant in between, nothing is changed.
+ *
+ * `words` is the email to the applicant, or null for none. It waits half an
+ * hour. Moving the person again before then stops it.
  */
 export async function moveApplicant(
   db: Database,
@@ -150,14 +124,20 @@ export async function moveApplicant(
   id: string,
   from: Step,
   to: Step,
+  words: string | null = null,
 ): Promise<Moved> {
   insist(member, "move applicants");
   if (!isId(id)) return { result: "missing" };
   const theirs = and(eq(applications.id, id), within(db, member));
-  return db.transaction(async (tx): Promise<Moved> => {
+  const move = db.transaction(async (tx): Promise<Moved> => {
     // Locked, so two people who decide at once take turns.
     const [now] = await tx
-      .select({ step: applications.step })
+      .select({
+        id: applications.id,
+        step: applications.step,
+        email: applications.email,
+        jobTitle: applications.jobTitle,
+      })
       .from(applications)
       .where(theirs)
       .for("update");
@@ -166,17 +146,66 @@ export async function moveApplicant(
     if (now.step === to) return { result: "moved" };
     if (now.step !== from) return { result: "changed" };
     await tx.update(applications).set({ step: to }).where(theirs);
-    await tx.insert(applicationEvents).values({
-      applicationId: id,
-      kind: "moved",
-      userId: member.userId,
-      userName: member.name,
-      fromStep: from,
-      toStep: to,
-      // The time of the move itself, not of the wait for the lock.
-      createdAt: sql`clock_timestamp()`,
-    });
+    await cancelEmails(tx, ofMoves(tx, id));
+    const [event] = await tx
+      .insert(applicationEvents)
+      .values({
+        applicationId: id,
+        kind: "moved",
+        userId: member.userId,
+        userName: member.name,
+        fromStep: from,
+        toStep: to,
+        // The time of the move itself, not of the wait for the lock.
+        createdAt: sql`clock_timestamp()`,
+      })
+      .returning({ id: applicationEvents.id });
+    await endTime(tx, member, now, true);
+    await bringTimeBack(tx, member, now, to);
+    if (words !== null && to !== "new") {
+      const added = await addEmail(
+        tx,
+        "moved",
+        now.email,
+        movedMessage(
+          now.jobTitle,
+          member.companyName,
+          words,
+          applicationLink(id),
+          member.email,
+        ),
+        { eventId: event!.id, dueAt: inHalfAnHour },
+      );
+      if (!added) throw new TooManyEmails();
+    }
     return { result: "moved" };
+  });
+  return move.catch((error) => {
+    if (error instanceof TooManyEmails) return { result: "too many" };
+    throw error;
+  });
+}
+
+const ofMoves = (db: Pick<Database, "select">, applicationId: string) =>
+  inArray(
+    emails.eventId,
+    db
+      .select({ id: applicationEvents.id })
+      .from(applicationEvents)
+      .where(eq(applicationEvents.applicationId, applicationId)),
+  );
+
+/** Stops the email of a move, and leaves the move as it is. */
+export async function stopMoveEmail(db: Database, member: Member, id: string) {
+  insist(member, "move applicants");
+  if (!isId(id)) return;
+  await db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ id: applications.id })
+      .from(applications)
+      .where(and(eq(applications.id, id), within(tx, member)))
+      .for("update");
+    if (found) await cancelEmails(tx, ofMoves(tx, id));
   });
 }
 

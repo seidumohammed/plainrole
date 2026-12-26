@@ -123,7 +123,7 @@ export function TextField({
   readOnly,
   ...field
 }: FieldProps & {
-  type?: "text" | "email" | "password" | "date" | "tel";
+  type?: "text" | "email" | "password" | "date" | "time" | "tel";
   maxLength?: number;
   autoComplete?: string;
   inputMode?: "decimal";

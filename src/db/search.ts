@@ -8,6 +8,8 @@ import { companies, jobs } from "./schema";
 
 export const PAGE_SIZE = 20;
 
+type Reads = Pick<Database, "select" | "execute">;
+
 /** What the visitor's words became after dropping and correcting some. */
 export type Words = { query: string; shown: string; corrected: boolean };
 
@@ -16,8 +18,9 @@ export type Words = { query: string; shown: string; corrected: boolean };
  * replaced by the most similar word from titles, skills and company names.
  */
 export async function understandWords(
-  db: Database,
+  db: Reads,
   typed: string,
+  correct = true,
 ): Promise<Words | null> {
   const list = typed
     .toLowerCase()
@@ -49,7 +52,7 @@ export async function understandWords(
     ) as term
     left join lateral (
       select word from search_words
-      where not term.found and word % typed.word
+      where ${correct} and not term.found and word % typed.word
         and similarity(word, typed.word) >= 0.4
       order by similarity(word, typed.word) desc, word
       limit 1
@@ -67,6 +70,9 @@ export async function understandWords(
 const oneOf = (column: SQL, values: unknown[]) =>
   sql`${column}::text = any(${sql.param(values)}::text[])`;
 
+/** AI training jobs are shown only to somebody who picks that category. */
+const notAiTraining = sql`${jobs.kind} <> 'ai_training'`;
+
 /** One condition for each part of the search that is in use. */
 function conditions(filters: Filters, words: Words | null) {
   const used: Partial<Record<Part, SQL>> = {};
@@ -78,13 +84,14 @@ function conditions(filters: Filters, words: Words | null) {
         sql`(${jobs.country} = ${filters.country}
           or ${jobs.remoteCountries} @> array[${filters.country}]::text[]
           or ${jobs.workplace} = 'remote_worldwide')`;
-  if (filters.category)
-    used.category = oneOf(
-      sql`${jobs.kind}`,
-      filters.kinds.length
-        ? filters.kinds
-        : kindsOf(filters.category).map(({ value }) => value),
-    );
+  used.category = filters.category
+    ? oneOf(
+        sql`${jobs.kind}`,
+        filters.kinds.length
+          ? filters.kinds
+          : kindsOf(filters.category).map(({ value }) => value),
+      )
+    : notAiTraining;
   if (filters.work.length)
     used.work = oneOf(sql`${jobs.workplace}`, filters.work);
   if (filters.hours.length)
@@ -131,6 +138,32 @@ export function findJobs(
     .orderBy(...order)
     .limit(size)
     .offset((page - 1) * size);
+}
+
+/** Jobs that came between two moments, for an alert. */
+export async function findNewJobs(
+  db: Reads,
+  filters: Filters,
+  words: Words | null,
+  { since, until }: { since: Date; until: Date },
+  most: number,
+) {
+  // A job from another site can be older there than it is here.
+  const came = sql`greatest(${jobs.publishedAt}, ${jobs.createdAt})`;
+  const found = await db
+    .select({ ...listed, total: sql<number>`count(*) over ()`.mapWith(Number) })
+    .from(jobs)
+    .leftJoin(companies, eq(companies.id, jobs.companyId))
+    .where(
+      and(
+        isOpen,
+        sql`${came} > ${since} and ${came} <= ${until}`,
+        ...Object.values(conditions(filters, words)),
+      ),
+    )
+    .orderBy(...newestFirst)
+    .limit(most);
+  return { jobs: found, total: found[0]?.total ?? 0 };
 }
 
 export type ListedJob = Awaited<ReturnType<typeof findJobs>>[number];
@@ -259,9 +292,13 @@ export async function waysOut(
   const used = conditions(filters, words);
   const parts = usedParts(filters).filter((part) => used[part]);
   if (parts.length < 2) return [];
+  const all = Object.keys(used) as Part[];
   const counts = parts.map((part) => {
-    const others = parts.filter((other) => other !== part);
-    return sql`count(*) filter (where ${and(...others.map((o) => used[o]))})::int
+    const others = all
+      .filter((other) => other !== part)
+      .map((other) => used[other]);
+    if (part === "category") others.push(notAiTraining);
+    return sql`count(*) filter (where ${and(...others)})::int
       as ${sql.identifier(part)}`;
   });
   const { rows } = await db.execute<Record<string, number>>(

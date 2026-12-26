@@ -5,6 +5,7 @@ import type { Step } from "@/db/schema";
 export const MINUTES_BEFORE_SHOWN = 30;
 
 export const LONGEST_NOTE = 2000;
+export const LONGEST_PLACE = 200;
 
 export const stepLabel: Record<Step, string> = {
   new: "New",

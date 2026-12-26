@@ -103,7 +103,7 @@ export function JobArticle({
               </>
             )}
             <dt>Level</dt>
-            <dd>{levelLabel[job.level]}</dd>
+            <dd>{levelLabel[job.level!]}</dd>
             {job.skills.length > 0 && (
               <>
                 <dt>Skills</dt>

@@ -2,11 +2,11 @@
 
 A job site and hiring tool. Every job shows its pay, place, hours and closing date first, always in the same order.
 
-It shows real remote jobs from [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com), where people apply on those sites. Companies will also post their own jobs here, and people will apply to those with a CV, without an account.
+It shows real jobs from [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com) (remote) and from [Teaching Vacancies](https://teaching-vacancies.service.gov.uk) (schools in England, on site), where people apply on those sites. Companies will also post their own jobs here, and people will apply to those with a CV, without an account.
 
 **Live site:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
 
-**Status:** stages 1 to 6 and 9 of 10 are built. Visitors can search real jobs by kind of work and by where the work happens. Companies can sign in, invite a team, and write, publish and close jobs. People can apply to those jobs with a private CV, and the company reviews them. Administrators approve companies, hide jobs and deal with reports. The company area and applying stay switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
+**Status:** stages 1 to 7 and 9 of 10 are built. Visitors can search real jobs by kind of work and by where the work happens. Companies can sign in, invite a team, and write, publish and close jobs. People can apply to those jobs with a private CV, and the company reviews them, emails them and sets interview times. Visitors can ask for job alerts by email. Administrators approve companies, hide jobs and deal with reports. The company area and applying stay switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
 
 **Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Better Auth, Vitest and Playwright.
 
@@ -39,6 +39,9 @@ It shows real remote jobs from [Himalayas](https://himalayas.app) and [Jobicy](h
 | Sessions are read from the database on every request | A removed person loses access at once |
 | Saving a job checks its version | An old form cannot overwrite newer work |
 | Closing is final, by a database rule | People may already have applied. A company copies the job instead |
+| An email to an applicant waits 30 minutes, and is checked again before it goes | A wrong click can be undone, and nobody gets news that is no longer true |
+| A job alert starts only after a button in an email, and stopping it deletes the address | Nobody can sign up a stranger, and nothing is kept that is not needed |
+| AI training jobs are listed only when somebody picks them | They arrive by the hundred and would bury everything else |
 | An invitation keeps only a fingerprint of its link | A stolen copy of the table cannot be used to join |
 | Confirming an address asks for the password as well as the link | Otherwise a stranger could register your address and wait for you to confirm it |
 | Opening a link from an email never changes anything | Mail scanners open links by themselves |
@@ -86,13 +89,13 @@ npm run dev
 
 Open http://localhost:5690.
 
-`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and seven databases: one to work in and six for tests and measurements.
+`.env.example` expects PostgreSQL on port 5441. Change both addresses in `.env` if yours is elsewhere. `db:create` makes one user and eight databases: one to work in and seven for tests and measurements.
 
 Use `npm ci`, not `npm install`. After changing a package in `package.json`, run `npm run fresh-lock` and then `npm ci`. A fault in npm can otherwise leave out files that the test tool needs.
 
 `npm run db:sample` loads invented companies and jobs for work on your own computer. Run it again to move the closing dates forward. The live site never loads them, and removes any that it finds when it starts.
 
-To see real jobs instead, set `OUTSIDE_JOBS=himalayas,jobicy` in `.env`. Do not use both at once, so that real and invented jobs are never mixed.
+To see real jobs instead, set `OUTSIDE_JOBS=himalayas,jobicy,teaching-vacancies` in `.env`. Do not use both at once, so that real and invented jobs are never mixed.
 
 ## How search works
 
@@ -108,17 +111,20 @@ Each platform has a worker that reads its public list at most once every 20 hour
 |---|---|---|
 | [Himalayas](https://himalayas.app/api) | Remote | One question for each job |
 | [Jobicy](https://github.com/Jobicy/remote-jobs-api) | Remote, the last week | One question for up to 100 jobs |
-
+| [Teaching Vacancies](https://teaching-vacancies.service.gov.uk/pages/terms-and-conditions) | Schools and colleges in England, on site | One question for each job |
 
 - Jobs without pay, with an unknown country, or already closed are left out.
 - "Worldwide" jobs that accept only some time zones are left out too, because they are not really worldwide.
 - A job that another platform brought already is left out: same employer, same title and a shared country.
-- The 1,500 best matches of each platform are kept: worldwide jobs first, then the newest.
+- The 1,500 best matches of each remote platform are kept: worldwide jobs first, then the newest. For schools, the newest 600.
 - A closed job is deleted, not archived. So is one that could not be checked for 3 days.
 - When a title says "part time" and the platform says full time, the title wins.
 - The kind of work is worked out from the title by rules in `src/lib/categories.ts`. It can be wrong.
+- Schools write pay in their own words. Only a clear amount is read, the words are shown too, and a job that can be full or part time is left out. No level is given, so none is shown.
+- The school jobs are reused under the [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/), which each of their pages says. Its terms forbid charging for hiring through them.
+- Freelance work that trains AI has its own category. Lists, counts, the home page and alerts leave it out unless that category is picked. It is recognised by title, by a list of companies and by what the advert says, so it can be wrong.
 
-Both list remote jobs only. On-site and hybrid jobs come from companies that post here. `src/sources` holds all of it. A new platform needs one file that turns its jobs into our form, and a line in `names.ts` and `instrumentation.ts`.
+Remote jobs come from two platforms, and on-site jobs from schools and from companies that post here. No source of charity or NGO jobs was found that both allows reuse and states pay and a closing date. `src/sources` holds all of it. A new platform needs one file that turns its jobs into our form, and a line in `names.ts` and `instrumentation.ts`.
 
 A sleeping server reads nothing, so `.github/workflows/daily-jobs.yml` visits `/healthz/jobs` every morning and waits until each platform has been read. GitHub emails the owner when that fails.
 
@@ -158,6 +164,16 @@ A person who has downloaded a CV has a copy that we cannot take back. The histor
 
 `src/company/applicants.ts` holds the rules.
 
+## Emails to applicants and interview times
+
+Moving an applicant offers an email, filled in from the company's own words, which the recruiter can change. It goes after 30 minutes. Answers go to the recruiter. Moving the person again, or pressing "Do not send it", stops it.
+
+At the call and interview steps a recruiter can set a time and place. The applicant gets an email after 30 minutes and a reminder the day before, and sees the time on their private page.
+
+## Job alerts
+
+With `ALERTS` set to `on`, a search on the job list can be saved as a daily or weekly email. It starts when the address confirms it. Every email has a link to stop it, and the one-click "Unsubscribe" of mail programs works too. `src/alerts` holds the rules.
+
 ## The administrator area
 
 `/admin` exists only when `ADMINS` is set. Make the value in your own terminal with `npm run admin:create`. It asks for a name and a password, shows a key for an authenticator app, and prints one line to paste. The line holds a slow fingerprint of the password, never the password.
@@ -175,14 +191,14 @@ Signing in needs the password and a code from the app. A code works once. A sess
 
 ## How email works
 
-1. The change and its email are saved together in PostgreSQL.
+1. The change and its email are saved together in PostgreSQL. An email can be given a later time.
 2. A small worker, in the same process as the site, takes one email at a time and hands it to [Resend](https://resend.com).
 3. If that fails, it tries again after 30 seconds, then 2, 8 and 32 minutes, then every hour. It stops when the email would be too late to be useful.
 4. If the server stops halfway, the email becomes due again after 2 minutes. The repeat carries the same id, and Resend drops a repeat it has seen in the last 24 hours. No email is tried for longer than 20 hours, so repeats stay inside that time.
 
 "Sent" means that the provider accepted the email. It does not prove that it arrived, and bounced emails are not tracked yet.
 
-Limits: 5 emails of one kind to one address in an hour, and 20 invitations from one company in a day. Records are deleted after 30 days, and accounts that were never confirmed after 7.
+Limits: 5 emails of one kind to one address in an hour (15 for the kinds an applicant gets), and 20 invitations from one company in a day. Records are deleted after 30 days, except those in an applicant's history, and accounts that were never confirmed after 7.
 
 `src/email` holds all of it.
 

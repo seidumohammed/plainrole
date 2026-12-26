@@ -61,7 +61,7 @@ export function writeAmount(amount: number | null, currency: string | null) {
     : (amount / unit).toFixed(Math.log10(unit));
 }
 
-const isDay = (text: string) =>
+export const isDay = (text: string) =>
   /^20\d\d-\d\d-\d\d$/.test(text) &&
   !Number.isNaN(Date.parse(text)) &&
   new Date(text).toISOString().startsWith(text);

@@ -5,28 +5,11 @@ import { JobItem } from "@/components/job-item";
 import { SearchForm } from "@/components/search-form";
 import { getDb } from "@/db";
 import { searchJobs } from "@/db/search";
-import {
-  jobsAddress,
-  readFilters,
-  usedParts,
-  without,
-  type Filters,
-  type Part,
-} from "@/lib/filters";
-import { CATEGORIES, findKind } from "@/lib/categories";
-import {
-  closingSoon,
-  contractLabel,
-  countryName,
-  hoursLabel,
-  levelLabel,
-  postedLabel,
-  readPage,
-  workplaceLabel,
-} from "@/lib/format";
-
-const placeName = (filters: Filters) =>
-  filters.city ?? (filters.country ? countryName(filters.country) : null);
+import { jobsAddress, readFilters, usedParts, without } from "@/lib/filters";
+import { CATEGORIES } from "@/lib/categories";
+import { partName, placeName } from "@/lib/describe";
+import { closingSoon, readPage } from "@/lib/format";
+import { alertsAreOpen } from "@/lib/settings";
 
 export async function generateMetadata({
   searchParams,
@@ -47,32 +30,6 @@ export async function generateMetadata({
   };
 }
 
-/** Names one part of a search, for "Remove ...". */
-function partName(filters: Filters, part: Part): string {
-  switch (part) {
-    case "words":
-      return `the words "${filters.words}"`;
-    case "place":
-      return placeName(filters)!;
-    case "category":
-      return filters.kinds.length
-        ? filters.kinds.map((kind) => findKind(kind)!.label).join(" or ")
-        : CATEGORIES[filters.category!].label;
-    case "work":
-      return filters.work.map((value) => workplaceLabel[value]).join(" or ");
-    case "hours":
-      return filters.hours.map((value) => hoursLabel[value!]).join(" or ");
-    case "contract":
-      return filters.contract.map((value) => contractLabel[value]).join(" or ");
-    case "level":
-      return filters.level.map((value) => levelLabel[value]).join(" or ");
-    case "pay":
-      return "the pay filter";
-    case "posted":
-      return `"${postedLabel(filters.postedDays)}"`;
-  }
-}
-
 const jobCount = (jobs: number) => (jobs === 1 ? "1 job" : `${jobs} jobs`);
 
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
@@ -87,6 +44,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
   );
   if (page > pages) notFound();
   const now = new Date();
+  const aiTraining = choices.counts["category:ai_training"] ?? 0;
+  const usesFilters = usedParts(filters).some((part) => part !== "posted");
 
   return (
     <>
@@ -101,6 +60,27 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
           )}
           {jobCount(choices.total)}
         </p>
+        {aiTraining > 0 && !filters.category && (
+          <p className="quiet">
+            Not counting {jobCount(aiTraining)} in AI training.{" "}
+            <Link
+              href={jobsAddress({ ...filters, category: "ai_training" })}
+              rel="nofollow"
+            >
+              Show only those
+            </Link>
+          </p>
+        )}
+        {alertsAreOpen() && usesFilters && (
+          <p>
+            <Link
+              href={jobsAddress(filters).replace("/jobs", "/alerts/new")}
+              rel="nofollow"
+            >
+              Email me new jobs like these
+            </Link>
+          </p>
+        )}
         <h2 className="sr-only">Results</h2>
         {choices.total === 0 && (
           <div className="no-results">

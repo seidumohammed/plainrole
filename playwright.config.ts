@@ -32,13 +32,13 @@ export default defineConfig({
     { name: "phone", testMatch: "browse.spec.ts", use: phone },
     {
       name: "company desktop",
-      testMatch: /(company|account|apply|review|admin)\.spec\.ts/,
+      testMatch: /(company|account|apply|review|admin|notify)\.spec\.ts/,
       dependencies: ["desktop", "phone"],
       use: desktop,
     },
     {
       name: "company phone",
-      testMatch: /(company|account|apply|review|admin)\.spec\.ts/,
+      testMatch: /(company|account|apply|review|admin|notify)\.spec\.ts/,
       dependencies: ["desktop", "phone"],
       use: phone,
     },
@@ -51,6 +51,7 @@ export default defineConfig({
       DATABASE_URL: databaseUrl("plainrole_e2e"),
       HOSTNAME: "127.0.0.1",
       COMPANY_AREA: "on",
+      ALERTS: "on",
       MAIL_FOLDER: MAIL,
       APPLICATIONS: "on",
       OUTSIDE_JOBS: "off",

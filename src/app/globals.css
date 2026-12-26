@@ -846,3 +846,20 @@ summary {
     margin-left: 0;
   }
 }
+
+/* Two short fields side by side, such as a day and a time. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.pair > * {
+  flex: 1 1 140px;
+}
+
+.button.secondary {
+  border: 2px solid currentcolor;
+  background: transparent;
+  color: inherit;
+}

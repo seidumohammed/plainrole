@@ -108,6 +108,25 @@ export function dayIn(timeZone: string, moment: Date): string {
 export const formatMoment = (moment: Date): string =>
   `${formatDate(dayIn("UTC", moment))}, ${moment.toISOString().slice(11, 16)} UTC`;
 
+/** "Tuesday 5 January 2027 at 10:00, Accra time (GMT)", for an interview. */
+export function formatTime(moment: Date, timeZone: string): string {
+  const show = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(LOCALE, { timeZone, ...options });
+  const day = show({
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(moment);
+  const time = show({ hour: "2-digit", minute: "2-digit" }).format(moment);
+  if (timeZone === "UTC") return `${day} at ${time} UTC`;
+  const offset = show({ timeZoneName: "shortOffset" })
+    .formatToParts(moment)
+    .find(({ type }) => type === "timeZoneName")?.value;
+  const city = timeZone.split("/").at(-1)!.replaceAll("_", " ");
+  return `${day} at ${time}, ${city} time (${offset})`;
+}
+
 /**
  * "Closes today" or "Closes tomorrow", judged where the job is. Use it only on
  * pages made fresh for each visit, because a stored page would keep old words.

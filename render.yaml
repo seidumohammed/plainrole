@@ -12,6 +12,6 @@ services:
       - key: DATABASE_URL
         sync: false # Render asks for this once. Paste the Neon address there.
       - key: OUTSIDE_JOBS
-        value: himalayas,jobicy # Real remote jobs, read once a day.
+        value: himalayas,jobicy,teaching-vacancies # Real jobs, read once a day.
       - key: VISITOR_ADDRESS_HEADER
         value: cf-connecting-ip # Set by Cloudflare in front of Render.

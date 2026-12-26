@@ -17,6 +17,7 @@ for (const name of [
   "plainrole_email",
   "plainrole_apply",
   "plainrole_admin",
+  "plainrole_notify",
   "plainrole_e2e",
   "plainrole_speed",
 ]) {
