@@ -122,7 +122,9 @@ export function formatTime(moment: Date, timeZone: string): string {
   if (timeZone === "UTC") return `${day} at ${time} UTC`;
   const offset = show({ timeZoneName: "shortOffset" })
     .formatToParts(moment)
-    .find(({ type }) => type === "timeZoneName")?.value;
+    .find(({ type }) => type === "timeZoneName")
+    // Some systems write "GMT+0" and others "GMT".
+    ?.value.replace(/^GMT[+-]0$/, "GMT");
   const city = timeZone.split("/").at(-1)!.replaceAll("_", " ");
   return `${day} at ${time}, ${city} time (${offset})`;
 }
