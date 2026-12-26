@@ -60,6 +60,7 @@ beforeEach(async () => {
     .insert(companies)
     .values({
       slug: "acme",
+      standing: "approved",
       name: "Acme Example",
       industry: "Shops",
       tagline: "",

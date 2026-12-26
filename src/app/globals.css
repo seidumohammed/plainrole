@@ -656,6 +656,134 @@ summary {
   grid-column: 1 / -1;
 }
 
+/* Reviewing applicants: the list beside the person. */
+.review {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 2rem 3rem;
+}
+.applicants-alone {
+  max-width: 42rem;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.steps a {
+  display: inline-block;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.steps a[aria-current] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #fff;
+}
+.steps a[aria-current] .found {
+  color: #fff;
+}
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.people a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+.applicant {
+  overflow-wrap: anywhere;
+}
+.open-cv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.answers dt {
+  font-weight: 600;
+}
+.answers dd {
+  margin: 0 0 1rem;
+  white-space: pre-line;
+}
+.move-form {
+  max-width: 28rem;
+}
+.move-form details {
+  margin-top: 0.75rem;
+}
+.history {
+  margin-top: 1.5rem;
+}
+.history li {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.history p {
+  margin: 0;
+}
+.history .note {
+  margin-top: 0.25rem;
+  white-space: pre-line;
+}
+.history .link-button {
+  padding-inline: 0;
+}
+
+/* The administrator area */
+.company-bar nav {
+  flex-wrap: wrap;
+}
+.numbers dd {
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+.source-title {
+  margin-top: 2rem;
+}
+.source-title h3 {
+  margin: 0;
+}
+.table-box {
+  overflow-x: auto;
+}
+.table-box table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table-box th,
+.table-box td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.admin-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.admin-search label > span {
+  display: block;
+}
+.report-link {
+  margin-top: 2rem;
+}
+
 @media (max-width: 60rem) {
   .results .facts {
     grid-template-columns: 1fr 1fr;
@@ -698,12 +826,18 @@ summary {
   .job-body {
     grid-template-columns: minmax(0, 1fr);
   }
+  .review,
   .pair,
   .team li {
     grid-template-columns: minmax(0, 1fr);
   }
   .member-form {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* The steps lead back to the list, and the person comes first. */
+  .review .people,
+  .review .applicant-list .pager {
+    display: none;
   }
   .preview {
     padding: 1rem;

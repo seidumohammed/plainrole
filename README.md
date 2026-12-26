@@ -2,11 +2,11 @@
 
 A job site and hiring tool. Every job shows its pay, place, hours and closing date first, always in the same order.
 
-It shows real remote jobs from [Himalayas](https://himalayas.app), where people apply on that site. Companies will also post their own jobs here, and people will apply to those with a CV, without an account.
+It shows real remote jobs from [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com), where people apply on those sites. Companies will also post their own jobs here, and people will apply to those with a CV, without an account.
 
 **Live site:** https://plainrole.onrender.com (it sleeps when nobody visits, so the first page can take about a minute)
 
-**Status:** stage 5 of 10. Visitors can search real jobs by kind of work and by where the work happens. Companies can sign in, invite a team, and write, publish and close jobs. People can apply to those jobs with a private CV. The company area and applying stay switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
+**Status:** stages 1 to 6 and 9 of 10 are built. Visitors can search real jobs by kind of work and by where the work happens. Companies can sign in, invite a team, and write, publish and close jobs. People can apply to those jobs with a private CV, and the company reviews them. Administrators approve companies, hide jobs and deal with reports. The company area and applying stay switched off on the live site until the launch list in the plan is finished. [PLAN.md](PLAN.md) lists what comes next and the rules every part follows.
 
 **Built with:** Next.js 16, React 19, TypeScript, PostgreSQL 16, Drizzle, Better Auth, Vitest and Playwright.
 
@@ -57,6 +57,18 @@ It shows real remote jobs from [Himalayas](https://himalayas.app), where people 
 | A CV is scanned only after its email address is confirmed | Strangers cannot use up the scanner |
 | The file is recorded before it is stored, and forgotten after it is deleted | A crash can never leave a CV that nobody knows about |
 | Applying twice shows the same page as applying once | A stranger cannot find out who has applied. Only the inbox is told |
+| Every look at an applicant goes through one rule: right company, right role, chosen for the job, address confirmed | A new page cannot forget a check |
+| A CV goes through our server, not through a link to storage | There is no link that can be passed on |
+| Access is checked again after the file arrives, together with writing the record | Nobody gets a file without a record, or after losing access |
+| A move names the step that the person deciding saw | A colleague's decision is never overwritten |
+| Applicants see a move after 30 minutes | A wrong click can be undone before it hurts somebody |
+| Hiring managers write notes but do not move applicants | A move is a promise to a person, and will send an email later |
+| The same job on two platforms is shown once | Nobody reads or applies twice. The copy we had first stays |
+| Administrators are named in the settings of the server, not in the accounts table | A fault in the company area cannot make somebody an administrator |
+| "Approved" and "not hidden" are part of the one rule for what the public sees | A new page cannot forget them |
+| Every administrator decision needs a reason and is written down | Others can check it later, and a blocked company is told why |
+| A changed company name needs a new approval | An approved company cannot turn into a famous one |
+| Administrators cannot see applicants or CVs | They do not need them to do this work |
 | The site refuses to start if applying is on without storage and a scanner | A forgotten setting cannot let unchecked files in |
 
 ## Run it locally
@@ -80,25 +92,35 @@ Use `npm ci`, not `npm install`. After changing a package in `package.json`, run
 
 `npm run db:sample` loads invented companies and jobs for work on your own computer. Run it again to move the closing dates forward. The live site never loads them, and removes any that it finds when it starts.
 
-To see real jobs instead, set `OUTSIDE_JOBS=himalayas` in `.env`. Do not use both at once, so that real and invented jobs are never mixed.
+To see real jobs instead, set `OUTSIDE_JOBS=himalayas,jobicy` in `.env`. Do not use both at once, so that real and invented jobs are never mixed.
 
 ## How search works
 
 A trigger keeps a search column on each job. Title words count most, then skills, then company and city, then the description. Typed words match the start of a word's stem, so "accounting" also finds "accountant". `src/db/search.ts` builds the queries and `drizzle/0001_search.sql` holds the trigger.
 
-On 20,000 generated jobs, 95 of 100 searches took 86 milliseconds or less on a laptop. [docs/measurements.md](docs/measurements.md) has the details and limits.
+On 20,000 generated jobs, 95 of 100 searches took 69 milliseconds or less on a laptop. [docs/measurements.md](docs/measurements.md) has the details and limits.
 
 ## Where the outside jobs come from
 
-A worker reads the public [Himalayas API](https://himalayas.app/api) at most once every 20 hours, one request a second. It needs no key. Every job names Himalayas, links to it and sends people there to apply.
+Each platform has a worker that reads its public list at most once every 20 hours, one request a second. No keys are needed. Every job names its platform, links to it and sends people there to apply.
+
+| Platform | Jobs | How we check that an older job is still open |
+|---|---|---|
+| [Himalayas](https://himalayas.app/api) | Remote | One question for each job |
+| [Jobicy](https://github.com/Jobicy/remote-jobs-api) | Remote, the last week | One question for up to 100 jobs |
+
 
 - Jobs without pay, with an unknown country, or already closed are left out.
 - "Worldwide" jobs that accept only some time zones are left out too, because they are not really worldwide.
-- The 1,500 best matches are kept: worldwide jobs first, then the newest.
-- A job that has gone from Himalayas is deleted. So is one that could not be checked for 3 days.
+- A job that another platform brought already is left out: same employer, same title and a shared country.
+- The 1,500 best matches of each platform are kept: worldwide jobs first, then the newest.
+- A closed job is deleted, not archived. So is one that could not be checked for 3 days.
+- When a title says "part time" and the platform says full time, the title wins.
 - The kind of work is worked out from the title by rules in `src/lib/categories.ts`. It can be wrong.
 
-Himalayas lists remote jobs only. On-site and hybrid jobs come from companies that post here. `src/sources` holds all of it.
+Both list remote jobs only. On-site and hybrid jobs come from companies that post here. `src/sources` holds all of it. A new platform needs one file that turns its jobs into our form, and a line in `names.ts` and `instrumentation.ts`.
+
+A sleeping server reads nothing, so `.github/workflows/daily-jobs.yml` visits `/healthz/jobs` every morning and waits until each platform has been read. GitHub emails the owner when that fails.
 
 ## How applying works
 
@@ -119,12 +141,37 @@ Open http://localhost:5690/employers and create an account. Any address ending i
 | Role | Can do |
 |---|---|
 | Owner | Everything, including the team and company details |
-| Recruiter | Writes, publishes, closes and copies jobs, and chooses their hiring managers |
-| Hiring manager | Sees only the jobs they are chosen for |
+| Recruiter | Writes, publishes, closes and copies jobs, chooses their hiring managers, and moves applicants from step to step |
+| Hiring manager | Reads CVs and writes notes, only for the jobs they are chosen for |
 
 `src/company` holds the rules. Better Auth handles passwords and sessions, and the team rules are our own.
 
 The area opens only when `COMPANY_AREA` is `on`. A server also needs `SITE_URL`, its own `BETTER_AUTH_SECRET`, and email.
+
+## Reviewing applicants
+
+Each person is at one step: new, call, interview, offer, hired or turned down. The longest waiting come first. Nobody is scored or ranked.
+
+Each applicant has a history of who moved them, who downloaded the CV and who wrote which note, with the time. A note can be removed by its writer. Nothing else in the history can be changed from the site.
+
+A person who has downloaded a CV has a copy that we cannot take back. The history says who has one.
+
+`src/company/applicants.ts` holds the rules.
+
+## The administrator area
+
+`/admin` exists only when `ADMINS` is set. Make the value in your own terminal with `npm run admin:create`. It asks for a name and a password, shows a key for an authenticator app, and prints one line to paste. The line holds a slow fingerprint of the password, never the password.
+
+An administrator can:
+
+- approve or block a company. Its jobs are public only once it is approved
+- read what visitors reported, and hide a job or show it again
+- see each daily round of each platform, and start one
+- read the log of every decision
+
+Signing in needs the password and a code from the app. A code works once. A session lasts 12 hours. A company may publish 20 jobs in a day.
+
+`src/admin` holds the rules, and `src/reports` the reports from visitors.
 
 ## How email works
 

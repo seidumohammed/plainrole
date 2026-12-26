@@ -13,6 +13,8 @@
 
 **After adding categories and kinds of remote work:** 14 searches, 10 times each. Half took 38 ms or less, and 95 of 100 took 86 ms or less. The target is still met.
 
+**After adding company approval and hidden jobs:** half took 30 ms or less, and 95 of 100 took 69 ms or less. The same run without the new rule gave 27 and 69 ms.
+
 **Limits:** other programs were running, including a short background command during the first run, so small differences mean little. The live database is smaller and slower than this laptop, and holds fewer jobs.
 
 ## The finished build under load, 25 December 2026

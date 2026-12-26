@@ -24,10 +24,13 @@ export function JobArticle({
   job,
   company,
   canApply = false,
+  title: Title = "h1",
 }: {
   job: Job;
   company: Company;
   canApply?: boolean;
+  /** "h3" where the page has a main heading of its own. */
+  title?: "h1" | "h3";
 }) {
   const zone = job.timeZone.split("/").at(-1)!.replaceAll("_", " ");
   const closed = (
@@ -42,7 +45,7 @@ export function JobArticle({
 
   return (
     <article className="job-page">
-      <h1>{job.title}</h1>
+      <Title>{job.title}</Title>
       <p className="job-company">
         <Link href={`/companies/${company.slug}`}>{company.name}</Link>
       </p>

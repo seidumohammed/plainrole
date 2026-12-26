@@ -187,3 +187,21 @@ export const cvRefusedMessage = (
     button: { label: "Send another CV", link },
     after: [warning],
   });
+
+export const companyApprovedMessage = (company: string, link: string) =>
+  write({
+    subject: `${oneLine(company)} is approved`,
+    lines: [
+      `We have checked ${oneLine(company)}. Its published jobs are now public on Plainrole.`,
+    ],
+    button: { label: "See your jobs", link },
+  });
+
+export const companyBlockedMessage = (company: string, reason: string) =>
+  write({
+    subject: `${oneLine(company)} is blocked`,
+    lines: [
+      `We have blocked ${oneLine(company)} on Plainrole. Its jobs are not public, and its team cannot open applications.`,
+      `The reason: ${oneLine(reason)}`,
+    ],
+  });

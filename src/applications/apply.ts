@@ -3,7 +3,14 @@ import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { refusedRule } from "@/company/errors";
 import type { Database } from "@/db/client";
 import { isOpen } from "@/db/queries";
-import { applications, companies, files, jobs } from "@/db/schema";
+import {
+  applicationEvents,
+  applications,
+  companies,
+  files,
+  jobs,
+  type Step,
+} from "@/db/schema";
 import {
   alreadyAppliedMessage,
   applicationReceivedMessage,
@@ -14,6 +21,7 @@ import type { CheckedFile } from "./check-file";
 import type { ApplicationValues } from "./form";
 import { attachFile, dropFile, HOURS_TO_CONFIRM, keepFile } from "./files";
 import { applicationLink } from "./links";
+import { MINUTES_BEFORE_SHOWN } from "./steps";
 import type { Store } from "./store";
 
 const inTime = sql`${applications.createdAt} >
@@ -102,6 +110,18 @@ export async function apply(
   return result;
 }
 
+/**
+ * The step as it was half an hour ago. A recruiter who presses the wrong
+ * button has that long to put it right before the applicant sees it.
+ */
+const stepShown = sql<Step>`coalesce((
+  select ${applicationEvents.toStep} from ${applicationEvents}
+  where ${applicationEvents.applicationId} = ${applications.id}
+    and ${applicationEvents.kind} = 'moved'
+    and ${applicationEvents.createdAt} <=
+      now() - make_interval(mins => ${MINUTES_BEFORE_SHOWN})
+  order by ${applicationEvents.createdAt} desc limit 1), 'new')`;
+
 /** What the private page shows. Null when there is nothing to show. */
 export async function getApplication(db: Database, id: string) {
   const [found] = await db
@@ -109,8 +129,10 @@ export async function getApplication(db: Database, id: string) {
       jobTitle: applications.jobTitle,
       email: applications.email,
       confirmedAt: applications.confirmedAt,
+      step: stepShown,
       inTime: sql<boolean>`${inTime}`,
       company: companies.name,
+      companyBlocked: sql<boolean>`${companies.standing} = 'blocked'`,
       jobSlug: jobs.slug,
       hiringSteps: jobs.hiringSteps,
       fileName: files.name,

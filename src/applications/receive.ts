@@ -1,5 +1,6 @@
 /** Takes an upload from a stranger without letting it use up the server. */
 import "server-only";
+import { tooMany } from "@/lib/visitors";
 import { LARGEST_FILE } from "./limits";
 
 // The CV and the answers. Reading stops here, whatever the sender claims.
@@ -14,34 +15,8 @@ const AT_ONCE = 4;
 
 // Many people can share one address, such as a phone network or a library.
 const MOST_IN_AN_HOUR = 40;
-const HOUR = 3_600_000;
 
-const visitors = new Map<string, { total: number; until: number }>();
 let busy = 0;
-
-function visitorAddress(headers: Headers) {
-  const name = process.env.VISITOR_ADDRESS_HEADER ?? "x-forwarded-for";
-  const address = (headers.get(name) ?? "").split(",")[0]!.trim();
-  // One home usually has a whole block of the new, long addresses.
-  return address.includes(":")
-    ? address.split(":").slice(0, 4).join(":")
-    : address;
-}
-
-function tooMany(headers: Headers) {
-  const now = Date.now();
-  if (visitors.size > 10_000)
-    for (const [key, { until }] of visitors)
-      if (until <= now) visitors.delete(key);
-  const key = visitorAddress(headers);
-  const found = visitors.get(key);
-  if (!found || found.until <= now) {
-    visitors.set(key, { total: 1, until: now + HOUR });
-    return false;
-  }
-  found.total += 1;
-  return found.total > MOST_IN_AN_HOUR;
-}
 
 async function readUpTo(request: Request, most: number) {
   let parts: Uint8Array<ArrayBuffer>[] = [];
@@ -84,7 +59,7 @@ export async function receive(
   const from = request.headers.get("sec-fetch-site");
   if (from && from !== "same-origin")
     return say("Please use the form on our own page.", 403);
-  if (tooMany(request.headers))
+  if (tooMany("upload", request.headers, MOST_IN_AN_HOUR, 3_600_000))
     return say(
       "Too many files were sent from your connection. Try again in an hour.",
       429,

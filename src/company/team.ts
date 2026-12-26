@@ -39,6 +39,7 @@ export async function findMember(
       companyId: companies.id,
       companyName: companies.name,
       companySlug: companies.slug,
+      standing: companies.standing,
     })
     .from(members)
     .innerJoin(users, eq(users.id, members.userId))
@@ -96,10 +97,18 @@ export async function saveCompany(
   values: CompanyValues,
 ) {
   insist(member, "edit company");
-  await db
+  const [saved] = await db
     .update(companies)
-    .set(values)
-    .where(eq(companies.id, member.companyId));
+    .set({
+      ...values,
+      // Somebody approved the old name. The new one needs a look as well.
+      standing: sql`case when ${companies.standing} = 'approved'
+        and ${companies.name} <> ${values.name}
+        then 'waiting' else ${companies.standing} end`,
+    })
+    .where(eq(companies.id, member.companyId))
+    .returning({ standing: companies.standing });
+  return saved!.standing;
 }
 
 export function listTeam(db: Database, member: Member) {

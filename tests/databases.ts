@@ -13,6 +13,7 @@ type TestDatabase =
   | "plainrole_company"
   | "plainrole_email"
   | "plainrole_apply"
+  | "plainrole_admin"
   | "plainrole_e2e"
   | "plainrole_speed";
 
@@ -35,7 +36,8 @@ export async function freshDatabase(name: TestDatabase) {
   const { db, pool } = connect(databaseUrl(name));
   await migrate(db, { migrationsFolder: "drizzle" });
   await db.execute(
-    "truncate companies, users, emails, files, search_words cascade",
+    `truncate companies, users, emails, files, search_words, admin_sessions,
+      admin_events, reports, job_refreshes, job_sources cascade`,
   );
   return { db, pool };
 }

@@ -1,4 +1,4 @@
-import type { Role } from "@/db/schema";
+import type { Role, Standing } from "@/db/schema";
 
 /** Someone signed in, with the one company they work for. */
 export type Member = {
@@ -9,10 +9,13 @@ export type Member = {
   companyId: string;
   companyName: string;
   companySlug: string;
+  standing: Standing;
 };
 
 const allowed = {
   "edit jobs": ["owner", "recruiter"],
+  // A move is a promise to a person, and later it will send them an email.
+  "move applicants": ["owner", "recruiter"],
   "manage team": ["owner"],
   "edit company": ["owner"],
 } satisfies Record<string, Role[]>;
@@ -38,8 +41,9 @@ export const roleLabel: Record<Role, string> = {
 
 export const roleHelp: Record<Role, string> = {
   owner: "Everything, including the team and company details",
-  recruiter: "Writes, publishes and closes jobs",
-  hiring_manager: "Sees only the jobs they are chosen for",
+  recruiter: "Writes, publishes and closes jobs, and decides about applicants",
+  hiring_manager:
+    "Reads CVs and writes notes, only for the jobs they are chosen for",
 };
 
 export const readRole = (text: string): Role | null =>

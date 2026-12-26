@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ListedJob } from "@/db/search";
+import { sourceLabel } from "@/sources/names";
 import { FactLine } from "./fact-line";
 
 export function JobItem({
@@ -23,7 +24,7 @@ export function JobItem({
               {job.companyName}
             </Link>
           ) : (
-            `${job.companyName}, from Himalayas`
+            `${job.companyName}, from ${sourceLabel(job.source!)}`
           )}
         </p>
       )}

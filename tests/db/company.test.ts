@@ -52,6 +52,7 @@ const about = {
   teamSize: "40 people",
   city: "Leeds",
   country: "GB",
+  website: null,
 };
 const words = (): JobValues => ({
   title: "Payroll Accountant",
@@ -88,6 +89,7 @@ const person = async (name: string) => {
 const own = async (name: string, company: string) => {
   const user = await person(name);
   await startCompany(db, user.id, { name: company, ...about });
+  await db.update(companies).set({ standing: "approved" });
   return (await findMember(db, user.id))!;
 };
 const join = async (name: string, role: Role) => {

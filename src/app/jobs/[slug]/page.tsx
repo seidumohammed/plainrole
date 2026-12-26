@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { JobArticle } from "@/components/job-article";
@@ -34,7 +35,20 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
   const found = await findJob((await params).slug);
   if (!found) notFound();
   const { job, company } = found;
-  if (!company) return <OutsideJob job={job} />;
+  const report = (
+    <p className="report-link">
+      <Link href={`/jobs/${job.slug}/report`} prefetch={false}>
+        Report this job
+      </Link>
+    </p>
+  );
+  if (!company)
+    return (
+      <>
+        <OutsideJob job={job} />
+        {report}
+      </>
+    );
   const posting = jobPosting(job, company);
   return (
     <>
@@ -49,6 +63,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[slug]">) {
         company={company}
         canApply={applicationsAreOpen()}
       />
+      {report}
     </>
   );
 }

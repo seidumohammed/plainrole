@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getApplication } from "@/applications/apply";
 import { readLink } from "@/applications/links";
+import { stepForApplicant } from "@/applications/steps";
 import { NewCvForm } from "@/components/apply-forms";
 import { getDb } from "@/db";
 import { dayIn, formatDate } from "@/lib/format";
@@ -43,6 +44,19 @@ export default async function ApplicationPage({
       {found.jobTitle} at {found.company}
     </Link>
   );
+  if (found.companyBlocked)
+    return (
+      <>
+        <h1>Your application</h1>
+        <p className="job-company">{job}</p>
+        <p className="message">
+          We have removed {found.company} from Plainrole. It can no longer open
+          your application or your CV here. If somebody there asks you for money
+          or documents, do not send anything.
+        </p>
+      </>
+    );
+
   if (!found.confirmedAt)
     return (await searchParams).again ? (
       <>
@@ -91,6 +105,11 @@ export default async function ApplicationPage({
           {found.fileStatus === "clean"
             ? `Sent. ${found.company} has your application.`
             : "Sent. We are checking your CV for viruses, which usually takes a few minutes. There is nothing for you to do."}
+        </p>
+      )}
+      {found.fileStatus && (
+        <p className="job-company">
+          {stepForApplicant(found.step, found.company)}
         </p>
       )}
       <dl className="details">

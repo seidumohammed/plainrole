@@ -7,6 +7,7 @@ import {
   levelLabel,
 } from "@/lib/format";
 import { findKind } from "@/lib/categories";
+import { sourceLabel } from "@/sources/names";
 import { FactLine } from "./fact-line";
 import { Until } from "./until";
 
@@ -44,7 +45,14 @@ function Description({ text }: { text: string }) {
 }
 
 /** A real job from another site. People apply there, and not on Plainrole. */
-export function OutsideJob({ job }: { job: Job }) {
+export function OutsideJob({
+  job,
+  title: Title = "h1",
+}: {
+  job: Job;
+  title?: "h1" | "h3";
+}) {
+  const platform = sourceLabel(job.source!);
   const closed = (
     <p className="closed-note">
       <strong>This job has closed.</strong>
@@ -52,11 +60,11 @@ export function OutsideJob({ job }: { job: Job }) {
   );
   return (
     <article className="job-page">
-      <h1>{job.title}</h1>
+      <Title>{job.title}</Title>
       <p className="job-company">
         {job.employer}, from{" "}
-        <a href={job.sourceId!} rel="nofollow">
-          Himalayas
+        <a href={job.applyUrl!} rel="nofollow">
+          {platform}
         </a>
       </p>
       <FactLine job={job} />
@@ -66,7 +74,7 @@ export function OutsideJob({ job }: { job: Job }) {
         <Until moment={job.closesAt!.toISOString()} after={closed}>
           <p>
             <a className="button" href={job.applyUrl!} rel="nofollow">
-              Apply on Himalayas
+              Apply on {platform}
             </a>
           </p>
           <p className="quiet">

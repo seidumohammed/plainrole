@@ -10,14 +10,18 @@ export const metadata: Metadata = { title: "Company details" };
 
 export default async function DetailsPage() {
   const member = await requireMember("edit company");
-  const { id, slug, createdAt, ...company } = await getOwnCompany(
-    getDb(),
-    member,
-  );
+  const { id, slug, createdAt, standing, approvedAt, ...company } =
+    await getOwnCompany(getDb(), member);
   return (
     <>
       <h1>Company details</h1>
       <p>Visitors see these on your company page and beside your jobs.</p>
+      {standing === "approved" && (
+        <p>
+          If you change the name, we check the company again. Its jobs are not
+          public until then.
+        </p>
+      )}
       <CompanyForm
         action={saveCompanyAction}
         company={company}

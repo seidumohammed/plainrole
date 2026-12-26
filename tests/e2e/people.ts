@@ -7,7 +7,10 @@ import {
   type Browser,
   type Page,
 } from "@playwright/test";
-import { MAIL } from "../databases";
+import { eq, sql } from "drizzle-orm";
+import { connect } from "../../src/db/client";
+import { companies } from "../../src/db/schema";
+import { databaseUrl, MAIL } from "../databases";
 
 type Open = (name: string) => Promise<Page>;
 
@@ -79,7 +82,17 @@ export async function mailed(email: string, subject: string): Promise<string> {
   return found[0]!.text.match(/https?:\S+/)![0];
 }
 
-export async function company(page: Page) {
+/** As an administrator would, but without the pages. */
+async function approve(slug: string) {
+  const { db, pool } = connect(databaseUrl("plainrole_e2e"), 1);
+  await db
+    .update(companies)
+    .set({ standing: "approved", approvedAt: sql`now()` })
+    .where(eq(companies.slug, slug));
+  await pool.end();
+}
+
+export async function company(page: Page, { approved = true } = {}) {
   const id = mark();
   const name = `Larkmoor ${id}`;
   await page.goto("/register");
@@ -98,7 +111,29 @@ export async function company(page: Page) {
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Add company" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jobs");
+  if (approved) await approve(`larkmoor-${id}`);
   return { id, name, email, slug: `larkmoor-${id}` };
+}
+
+const inTenDays = () =>
+  new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+
+export async function fillJob(page: Page, title: string) {
+  await page.goto("/company/jobs/new");
+  await page.getByLabel("Job title").fill(title);
+  await page.getByLabel("Summary").fill("Pay people correctly and on time.");
+  await page.getByLabel("Kind of work").selectOption("accounting");
+  await page.getByLabel("Lowest pay").fill("38,000");
+  await page.getByLabel("Highest pay").fill("44000");
+  await page.getByLabel("Paid for").selectOption("year");
+  await page.getByLabel("Where the work happens").selectOption("on_site");
+  await page.getByLabel("Hours").selectOption("full_time");
+  await page.getByLabel("City").fill("Leeds");
+  await page.getByLabel("Country").selectOption("GB");
+  await page.getByLabel("Last day to apply").fill(inTenDays());
+  await page.getByLabel("What they will do").fill("Run the payroll");
+  await page.getByLabel("What they need").fill("Care with numbers");
+  await page.getByLabel("How you decide").fill("A call\nAn interview");
 }
 
 export async function accessible(page: Page) {

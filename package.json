@@ -12,6 +12,7 @@
     "start": "node --env-file=.env scripts/start.mjs",
     "fresh-lock": "node scripts/fresh-lock.mjs",
     "db:create": "tsx scripts/create-databases.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:sample": "tsx scripts/load-sample.ts",

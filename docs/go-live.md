@@ -14,21 +14,33 @@ The first start creates the tables and opens the site. Real jobs begin to arrive
 
 1. `prepare.cjs` waits for the database, applies new migrations and removes any invented companies.
 2. `server.js` starts the site.
-3. If the last round was more than 20 hours ago, a worker reads new jobs from Himalayas.
+3. If the last round was more than 20 hours ago, a worker for each platform in `OUTSIDE_JOBS` reads its new jobs.
 
 If the first step fails, the site does not start, and Render keeps the previous version running during a new release.
 
-The free server sleeps after 15 minutes without visitors and starts again on the next visit. The first visitor waits about a minute. Jobs are only refreshed while the server is awake, so after a quiet week some may be out of date for a few minutes. A job that could not be checked for 3 days is removed.
+The free server sleeps after 15 minutes without visitors and starts again on the next visit. The first visitor waits about a minute. Jobs are only refreshed while the server is awake, so a GitHub workflow called "Daily jobs" visits once every morning. GitHub turns such workflows off when a repository has had no activity for 60 days. Turn it on again under Actions. A job that could not be checked for 3 days is removed.
 
 ## Check the live site
 
 - `/healthz` answers `ok`.
 - `/` shows real jobs, and their closing dates are in the future.
-- One job page names Himalayas, and its Apply button opens the same job there.
+- One job page names its platform, and its Apply button opens the same job there.
+- `/healthz/jobs` answers `ok` once every platform has been read.
 - `/jobs?category=technology&place=GH` shows only technology jobs open to people in Ghana.
 - No page says that jobs are invented.
 - The page headers include `X-Robots-Tag: noindex, nofollow`.
 - Measure the speed of `/`, `/jobs` and one job page with Lighthouse on its phone settings, five times each, once the site is awake. Record the middle result in `docs/measurements.md`.
+
+## Opening the administrator area
+
+All steps are **yours**. It works while the company area is closed.
+
+1. In your own terminal, in the project folder, run `npm run admin:create` and follow it. You need an authenticator app on your phone.
+2. In Render, add `VISITOR_ADDRESS_HEADER` with the value `cf-connecting-ip`. The limit on wrong passwords counts visitors by it.
+3. In Render, add `ADMINS` with the line it printed. Never paste that line into a chat, a file or a commit.
+4. Open `/admin`. Enter a wrong password 6 times on one connection. The sixth must say "Too many tries".
+
+To remove somebody, take their part out of `ADMINS`. Their session ends with the restart. To change a password, run the command again and replace the line.
 
 ## Switching on the company area
 
@@ -76,14 +88,14 @@ Without storage or a scanner, the site refuses to start with `APPLICATIONS` on.
 
 ## Stopping the outside jobs
 
-Set `OUTSIDE_JOBS` to `off` in Render. No new jobs are read. Those already shown disappear as they close.
+`OUTSIDE_JOBS` lists the platforms, such as `himalayas,jobicy`. Leave a name out to stop reading that platform, or set it to `off` in Render to stop them all. No new jobs are read. Those already shown disappear as they close.
 
 ## Things to watch
 
 - The log says `Email ... try ...` when the provider refuses an email. `provider answered 401` or `403` means that the key or the domain is wrong. The emails wait and go out once it is put right, if that is within a few hours.
 
 - Render gives 750 free hours a month to the whole account. Tidebill uses them too.
-- Do not add a service that visits the site to keep it awake. It would use up those hours.
+- Do not add a service that visits the site all day to keep it awake. It would use up those hours. The daily visit takes well under an hour.
 
 ## Undo a release
 

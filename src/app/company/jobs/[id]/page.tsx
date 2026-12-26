@@ -7,6 +7,7 @@ import {
   copyJobAction,
   deleteDraftAction,
 } from "@/app/company/actions";
+import { countSteps } from "@/company/applicants";
 import { getJob, listManagers } from "@/company/jobs";
 import { can } from "@/company/roles";
 import { requireMember } from "@/company/session";
@@ -33,7 +34,11 @@ export default async function OwnJobPage({
   const { job, stage, company } = found;
   const writes = can(member.role, "edit jobs");
   const managers = writes ? await listManagers(getDb(), member, job.id) : [];
-  const message = done[String((await searchParams).done)];
+  const steps = await countSteps(getDb(), member, job.id);
+  const people = Object.values(steps).reduce((sum, n) => sum + n, 0);
+  const asked = String((await searchParams).done);
+  const isPublic = company.standing === "approved" && !job.hiddenAt;
+  const message = asked === "public" && !isPublic ? "Saved." : done[asked];
   return (
     <>
       {message && (
@@ -41,10 +46,22 @@ export default async function OwnJobPage({
           {message}
         </p>
       )}
+      {stage === "open" && !isPublic && (
+        <p className="message">
+          {job.hiddenAt
+            ? "An administrator of Plainrole has hidden this job. Visitors cannot see it."
+            : `Not public yet. Visitors see this job as soon as we have approved ${company.name}.`}
+        </p>
+      )}
       <div className="job-tools">
         <StageTag stage={stage} />
-        {stage !== "draft" && (
+        {stage !== "draft" && isPublic && (
           <Link href={`/jobs/${job.slug}`}>See the public page</Link>
+        )}
+        {stage !== "draft" && (
+          <Link href={`/company/jobs/${job.id}/applicants`}>
+            {people === 1 ? "1 applicant" : `${people} applicants`}
+          </Link>
         )}
         {writes && stage !== "closed" && (
           <Link className="button" href={`/company/jobs/${job.id}/edit`}>

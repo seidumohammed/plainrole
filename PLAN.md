@@ -1,6 +1,6 @@
 # Plainrole: job site and hiring tool
 
-**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 5 are built. The live site at https://plainrole.onrender.com still runs an older version with invented jobs. The next release replaces them with real remote jobs. The company area and applying stay switched off there until launch.
+**Status, 25 December 2026:** this plan was rewritten for a real launch and approved. Stages 1 to 6 are built. The live site at https://plainrole.onrender.com runs stage 5 and shows real remote jobs. The company area, applying and reviewing stay switched off there until launch.
 
 Plainrole is a job site and hiring tool for real companies and real applicants. Companies post jobs, people apply with a CV, and recruiters move each applicant from first look to decision. Every job shows the same four facts first, in the same order: pay, place, hours and closing date. A job cannot be published without them.
 
@@ -20,7 +20,7 @@ The first plan was a demonstration with invented companies. The aim is now a sit
 
 **One rule:** the live site never shows an invented job, because someone could spend an evening applying for it. It removes any that it finds when it starts.
 
-**Real jobs before launch:** you asked for real jobs and real applying. Real remote jobs come from Himalayas, whose [terms](https://himalayas.app/terms) allow other sites to show them, and people apply there. The site needs no CVs for that. Our own application form is for companies that post here, and opens at launch.
+**Real jobs before launch:** you asked for real jobs and real applying. Real remote jobs come from Himalayas and Jobicy, whose rules allow other sites to show them, and people apply there. The site needs no CVs for that. Our own application form is for companies that post here, and opens at launch.
 
 ## Who uses it
 
@@ -29,7 +29,7 @@ The first plan was a demonstration with invented companies. The aim is now a sit
 | Job seeker | Searches, reads, sets up job alerts | No account |
 | Applicant | Applies, follows progress, withdraws | A private link sent by email, no password |
 | Recruiter | Posts jobs, reviews applicants, sends emails | Company account |
-| Hiring manager | Reviews applicants for the jobs they are assigned to | Company account, invited |
+| Hiring manager | Reads CVs and writes notes for the jobs they are assigned to. A recruiter decides | Company account, invited |
 | Company owner | Everything a recruiter does, plus the team and settings | Company account |
 | Site administrator | Approves companies, handles reports, removes harmful jobs. Cannot open CVs | Separate role, with a second sign-in step |
 
@@ -74,14 +74,14 @@ Putting a file in storage is easy. The hard part is that the right to open it ch
 1. Files live in a private bucket under random names. The name holds no person, company or job. Nothing in the bucket has a public address.
 2. An upload starts as "unchecked", and nobody at the company can open it. The server checks its size and looks inside it to confirm the type. Only a file that passes can be attached to an application. PDF and Word (`.docx`) are accepted, up to 5 MB. It must also pass a virus scan.
 3. Every time someone opens a CV, the server checks again: same company, right role, assigned to this job if they are a hiring manager, and the application has not been withdrawn.
-4. If the answer is yes, the server gives a link that works for 60 seconds and records who opened the file and when. Links are never saved or put in emails.
+4. If the answer is yes, the server fetches the file, checks again, records who opened it and when, and hands it over. The first plan was a link that works for 60 seconds. Sending the file through our server is stricter, because there is no link to pass on.
 5. If the answer is no, the reply is "not found". It does not reveal that the file exists.
 6. The file downloads. It never opens inside our site, so a harmful file cannot run as part of our pages.
 7. Withdrawing blocks new access at once, in the same database change. Deleting the stored file follows, and is tried again until storage confirms it is gone.
 8. Each company sets how long applications are kept after a job closes, up to 12 months. The starting value is 6 months. After that, the file and personal details are deleted and only counts remain.
 9. A daily check compares the bucket with the database, both ways, to find files that nobody owns and records whose file is missing.
 
-**Limits to be honest about:** a link already handed out can be used by anyone who has it until its 60 seconds end. A downloaded copy is out of our control. A virus scan finds known threats and can miss new ones. Deleted details can remain in database backups until those expire.
+**Limits to be honest about:** a downloaded copy is out of our control. A virus scan finds known threats and can miss new ones. Deleted details can remain in database backups until those expire.
 
 ## The second problem: automatic emails
 
@@ -111,7 +111,7 @@ A wrong or repeated rejection email hurts a real person, so automation has limit
 | Email | A mail provider's web API, behind one small interface | Render's free servers block the usual mail ports |
 | Tests | Vitest for rules, Playwright for the browser, a real PostgreSQL for both | Permission and search tests mean little against a fake database |
 | Virus scan | Scanii, a scanning service in the EU | It needs no extra memory. Each CV is sent to it, see below |
-| Outside jobs | The public Himalayas API | Free, no key, and its terms allow this use |
+| Outside jobs | The public lists of Himalayas and Jobicy | Free, no key, and their rules allow this use |
 | Hosting | One Docker image on Render, Neon in Frankfurt | Works today. Moves to paid plans at launch |
 | Error alerts | Chosen in stage 10 | Someone must know when the site breaks. Personal details are removed first |
 
@@ -163,10 +163,10 @@ Each stage ends with passing tests, a browser check at desktop and phone size, a
 | 3. Company area | Accounts, roles, invitations, writing, publishing and closing jobs | Built, switched off on the live site |
 | 4. Email and accounts | Confirming addresses, password reset, invitations by email, a reliable list of waiting emails | Built, tested without a real provider |
 | 5. Apply | Application form, private CV upload, virus scan, confirmation, private progress page. Also real jobs, categories and kinds of remote work | Built. Applying is switched off on the live site. Not tested with real storage, scanner or email |
-| 6. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Companies can now use what stage 5 collects |
+| 6. Review | Applicant stages, notes, opening CVs, hiring manager access, log of who opened what | Built, switched off on the live site |
 | 7. Automatic emails | Templates, delayed sending, undo, interview reminders, job alerts, unsubscribe | Saves recruiters time, safely |
 | 8. Privacy | Withdrawal, a copy of your data, keeping periods, deletion, storage check, account deletion | Must exist before real CVs arrive |
-| 9. Trust and safety | Administrator area, company approval, reporting a job, blocking a company, limits on posting | Job sites attract scams |
+| 9. Trust and safety | Administrator area, company approval, reporting a job, blocking a company, limits on posting | Built early, because you asked for it. The area opens once `ADMINS` is set |
 | 10. Launch | Paid hosting, own domain, backups restored as a test, alerts, security review, private trial, then opening | See the launch list |
 
 No real CV is accepted before stages 5, 8 and 9 are finished.
@@ -344,6 +344,9 @@ Checked on 24 and 25 December 2026:
 - [Resend prices](https://resend.com/pricing)
 - [ClamAV memory needs](https://docs.clamav.net/)
 - [Himalayas API](https://himalayas.app/api) and [terms](https://himalayas.app/terms)
+- [Jobicy API and its fair use rules](https://github.com/Jobicy/remote-jobs-api)
+- Platforms not used: [4dayweek.io](https://4dayweek.io/terms) and [Landing.jobs](https://landing.jobs/tos) do not allow it. Arbeitnow and Working Nomads give no pay. Remotive and Remote OK give no closing date
+- Platforms that need an account of yours first: [Adzuna](https://developer.adzuna.com/docs/terms_of_service) and [Reed](https://www.reed.co.uk/developers/jobseeker)
 - [Scanii prices](https://www.scanii.com/pricing) and [security](https://docs.scanii.com/article/122-security-overview)
 - [Self-hosting Next.js](https://nextjs.org/docs/app/guides/self-hosting)
 

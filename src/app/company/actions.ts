@@ -3,10 +3,10 @@
 // Anyone can call these with any values, not only our own forms. Each one asks
 // who is signed in, and the functions it calls check the role again.
 
-import { setTimeout as wait } from "node:timers/promises";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { after } from "next/server";
+import { LONGEST_NOTE, readStep } from "@/applications/steps";
+import { addNote, moveApplicant, removeNote } from "@/company/applicants";
 import {
   addJob,
   chooseManagers,
@@ -26,40 +26,22 @@ import {
   startCompany,
 } from "@/company/team";
 import { getDb } from "@/db";
+import { discreetly } from "@/db/errors";
 import { wakeWorker } from "@/email/worker";
 import { readCompanyForm } from "@/lib/company-form";
 import { readJobForm } from "@/lib/job-form";
-import { readField, type FieldErrors } from "@/lib/text";
+import { refresh, refreshPublicPages } from "@/lib/stored-pages";
+import { manyLines, readField, type FieldErrors } from "@/lib/text";
 
 export type FormState = {
   errors: FieldErrors;
   message?: string;
 };
 
-/** Longer than making a page can take: no query may run for over 5 seconds. */
-const SLOWEST_PAGE = 8_000;
-
-/**
- * Throws stored pages away twice: now, and a little later. A page that was
- * being made during the change can hold the old facts, and would be stored
- * just after the first time.
- */
-function refresh(pages: () => void) {
-  pages();
-  after(async () => {
-    await wait(SLOWEST_PAGE);
-    pages();
-  });
-}
-
-const refreshPublicPages = (parts: { jobSlug: string; companySlug: string }) =>
-  refresh(() => {
-    revalidatePath(`/jobs/${parts.jobSlug}`);
-    revalidatePath(`/companies/${parts.companySlug}`);
-  });
-
 const problems = {
   missing: "This job no longer exists.",
+  "too many":
+    "Your company has published 20 jobs in the last day, which is the limit. This one was not saved. Save it as a draft, and publish it tomorrow.",
   closed: "This job has closed, so it cannot be changed. Copy it instead.",
   changed:
     "Somebody else saved this job after you opened it. Your changes are still here but are not saved. Open the job in another tab to see the newer version, then decide what to keep.",
@@ -124,6 +106,55 @@ export async function chooseManagersAction(id: string, form: FormData) {
   redirect(`/company/jobs/${encodeURIComponent(id)}?done=managers`);
 }
 
+const applicantPage = (jobId: string, id: string) =>
+  `/company/jobs/${encodeURIComponent(jobId)}/applicants/${encodeURIComponent(id)}`;
+
+export async function moveApplicantAction(
+  jobId: string,
+  id: string,
+  seen: string,
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const member = await requireMember("move applicants");
+  const from = readStep(seen);
+  const to = readStep(readField(form, "step"));
+  if (!from || !to) return { errors: { step: "Choose a step." } };
+  const moved = await moveApplicant(getDb(), member, String(id), from, to);
+  if (moved.result === "missing")
+    return { errors: {}, message: "This application no longer exists." };
+  redirect(`${applicantPage(jobId, id)}?done=${moved.result}`);
+}
+
+export async function addNoteAction(
+  jobId: string,
+  id: string,
+  _: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const member = await requireMember();
+  const note = manyLines(readField(form, "note"));
+  if (!note) return { errors: { note: "Write a note first." } };
+  if (note.length > LONGEST_NOTE)
+    return {
+      errors: { note: `Keep the note to ${LONGEST_NOTE} characters or fewer.` },
+    };
+  // A note is about a person, so it must not reach a log if this fails.
+  if (!(await discreetly(addNote(getDb(), member, String(id), note))))
+    return { errors: {}, message: "You can no longer open this application." };
+  redirect(`${applicantPage(jobId, id)}?done=note`);
+}
+
+export async function removeNoteAction(
+  jobId: string,
+  id: string,
+  noteId: string,
+) {
+  const member = await requireMember();
+  await removeNote(getDb(), member, String(noteId));
+  redirect(`${applicantPage(jobId, id)}?done=removed`);
+}
+
 export async function startCompanyAction(
   _: FormState,
   form: FormData,
@@ -143,14 +174,20 @@ export async function saveCompanyAction(
   const member = await requireMember("edit company");
   const { values, errors } = readCompanyForm(form);
   if (Object.keys(errors).length > 0) return { errors };
-  await orNotFound(saveCompany(getDb(), member, values));
+  const standing = await orNotFound(saveCompany(getDb(), member, values));
   refresh(() => {
     revalidatePath(`/companies/${member.companySlug}`);
     // Every job page names its company, so all of them are made again.
     revalidatePath("/jobs/[slug]", "page");
   });
   revalidatePath("/company", "layout");
-  return { errors: {}, message: "Saved. The public pages are up to date." };
+  return {
+    errors: {},
+    message:
+      standing === "approved"
+        ? "Saved. The public pages are up to date."
+        : "Saved. We check the company before its jobs are public.",
+  };
 }
 
 export async function inviteAction(

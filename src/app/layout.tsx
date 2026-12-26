@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, Young_Serif } from "next/font/google";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { sources } from "@/sources/names";
 import "./globals.css";
 
 // Downloaded when the site is built and served from our own address.
@@ -46,9 +47,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="site-footer">
           <p>
-            Jobs marked Himalayas come from{" "}
-            <a href="https://himalayas.app">himalayas.app</a>, and you apply
-            there. We check once a day that they are still open.
+            Some jobs come from{" "}
+            {Object.values(sources).map(({ label, home }, n) => (
+              <Fragment key={home}>
+                {n > 0 && " and "}
+                <a href={home}>{label}</a>
+              </Fragment>
+            ))}
+            . Each one says so, and you apply there. We check once a day that
+            they are still open.
           </p>
         </footer>
       </body>

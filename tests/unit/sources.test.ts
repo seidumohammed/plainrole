@@ -7,13 +7,13 @@ import {
   kindsOf,
 } from "@/lib/categories";
 import { countryCode } from "@/lib/places";
-import { readJob } from "@/sources/himalayas";
+import { readHimalayas } from "@/sources/himalayas";
 import { plainText } from "@/sources/plain-text";
 import { outside } from "../himalayas";
 
 const now = new Date();
 const read = (changes: Record<string, unknown> = {}) =>
-  readJob(outside("one", changes), now);
+  readHimalayas(outside("one", changes), now);
 
 describe("a job from another site", () => {
   it("is put in our own form", () => {
@@ -74,7 +74,7 @@ describe("a job from another site", () => {
 
   it("survives any other shape", () => {
     for (const odd of [null, 1, "x", [], {}, { title: {}, seniority: "x" }])
-      expect(readJob(odd, now)).toBeNull();
+      expect(readHimalayas(odd, now)).toBeNull();
   });
 });
 

@@ -23,6 +23,13 @@ export default async function CompanyJobsPage() {
           </Link>
         )}
       </div>
+      {member.standing === "waiting" && (
+        <p className="message">
+          We check every company before its jobs are public. You can write and
+          publish now. Your jobs appear as soon as we have approved{" "}
+          {member.companyName}, and we will email you.
+        </p>
+      )}
       {jobs.length === 0 && (
         <p>
           {writes
@@ -42,6 +49,15 @@ export default async function CompanyJobsPage() {
               {job.closesOn &&
                 `. ${job.stage === "closed" ? "Closing date was" : "Closes"} ${formatDate(job.closesOn)}`}
             </p>
+            {job.newApplicants > 0 && (
+              <p>
+                <Link href={`/company/jobs/${job.id}/applicants`}>
+                  {job.newApplicants === 1
+                    ? "1 new applicant"
+                    : `${job.newApplicants} new applicants`}
+                </Link>
+              </p>
+            )}
           </li>
         ))}
       </ul>

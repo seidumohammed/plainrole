@@ -17,7 +17,7 @@ export default async function CompanyLayout({
     <>
       <div className="company-bar">
         {member && <strong>{member.companyName}</strong>}
-        {member && (
+        {member && member.standing !== "blocked" && (
           <nav aria-label="Company">
             <Link href="/company">Jobs</Link>
             <Link href="/company/team">Team</Link>

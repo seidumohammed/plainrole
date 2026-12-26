@@ -108,6 +108,7 @@ export async function loadSample(db: Database, now: Date) {
       .values(
         sampleCompanies.map((company) => ({
           slug: company.slug,
+          standing: "approved" as const,
           name: company.name,
           industry: company.industry,
           tagline: company.tagline,

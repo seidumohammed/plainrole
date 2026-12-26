@@ -5,17 +5,21 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   exists,
   getTableColumns,
   inArray,
+  isNotNull,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
 import type { Database } from "@/db/client";
-import { isOpen } from "@/db/queries";
+import { isRunning } from "@/db/queries";
 import {
+  applications,
   companies,
   jobManagers,
   jobs,
@@ -56,29 +60,51 @@ function within(db: Database, member: Member) {
 const stage = sql<Job["status"]>`case
   when ${jobs.status} = 'open' and ${jobs.closesAt} <= now() then 'closed'
   else ${jobs.status} end`;
-const canChange = or(eq(jobs.status, "draft"), isOpen);
+const canChange = or(eq(jobs.status, "draft"), isRunning);
+
+/** So one company, or somebody in its account, cannot fill the site. */
+const PUBLISHED_A_DAY = 20;
 
 const { search, ...columns } = getTableColumns(jobs);
 
 export function listJobs(db: Database, member: Member) {
-  return db
-    .select({
-      id: jobs.id,
-      title: jobs.title,
-      stage: stage.as("stage"),
-      closesOn: jobs.closesOn,
-      workplace: jobs.workplace,
-      city: jobs.city,
-      country: jobs.country,
-      remoteCountries: jobs.remoteCountries,
-    })
-    .from(jobs)
-    .where(within(db, member))
-    .orderBy(
-      sql`array_position(array['open', 'draft', 'closed'], (${stage})::text)`,
-      desc(jobs.createdAt),
-      asc(jobs.id),
-    );
+  const waiting = db
+    .select({ jobId: applications.jobId, total: count().as("total") })
+    .from(applications)
+    .where(
+      and(
+        eq(applications.companyId, member.companyId),
+        eq(applications.step, "new"),
+        isNotNull(applications.confirmedAt),
+      ),
+    )
+    .groupBy(applications.jobId)
+    .as("waiting");
+  return (
+    db
+      .select({
+        id: jobs.id,
+        title: jobs.title,
+        stage: stage.as("stage"),
+        closesOn: jobs.closesOn,
+        workplace: jobs.workplace,
+        city: jobs.city,
+        country: jobs.country,
+        remoteCountries: jobs.remoteCountries,
+        newApplicants: sql<number>`coalesce(${waiting.total}, 0)`.mapWith(
+          Number,
+        ),
+      })
+      .from(jobs)
+      // Only the jobs this member can reach, so the counts stay within them.
+      .leftJoin(waiting, eq(waiting.jobId, jobs.id))
+      .where(within(db, member))
+      .orderBy(
+        sql`array_position(array['open', 'draft', 'closed'], (${stage})::text)`,
+        desc(jobs.createdAt),
+        asc(jobs.id),
+      )
+  );
 }
 
 export async function getJob(db: Database, member: Member, id: string) {
@@ -115,7 +141,10 @@ const publicParts = (job: Pick<Job, "slug">, member: Member) => ({
 
 export type Saved =
   | { result: "saved"; id: string; jobSlug: string; companySlug: string }
-  | { result: "missing" | "closed" | "changed" | "company incomplete" };
+  | {
+      result:
+        "missing" | "closed" | "changed" | "company incomplete" | "too many";
+    };
 
 const companyIsComplete = (company: Company) =>
   [company.industry, company.tagline, company.about, company.teamSize].every(
@@ -141,7 +170,11 @@ export async function addJob(
       .returning({ id: jobs.id, slug: jobs.slug });
     if (!publish)
       return { result: "saved", id: draft!.id, ...publicParts(draft!, member) };
-    return saveJob(tx, member, draft!.id, 1, values, true);
+    const saved = await saveJob(tx, member, draft!.id, 1, values, true);
+    // The form stays open with its words, so do not leave a copy behind.
+    if (saved.result !== "saved")
+      await tx.delete(jobs).where(eq(jobs.id, draft!.id));
+    return saved;
   });
 }
 
@@ -167,6 +200,18 @@ export async function saveJob(
       .where(eq(companies.id, member.companyId));
     if (!company || !companyIsComplete(company))
       return { result: "company incomplete" };
+    const [today] = await db
+      .select({ total: count() })
+      .from(jobs)
+      .where(
+        and(
+          eq(jobs.companyId, member.companyId),
+          ne(jobs.id, id),
+          ne(jobs.status, "draft"),
+          sql`${jobs.publishedAt} > now() - interval '1 day'`,
+        ),
+      );
+    if (today!.total >= PUBLISHED_A_DAY) return { result: "too many" };
   }
   // The checks are part of the change itself, so nothing can slip between.
   const [saved] = await db
@@ -233,6 +278,7 @@ export async function copyJob(db: Database, member: Member, id: string) {
       version: 1,
       closesOn: null,
       publishedAt: null,
+      hiddenAt: null,
     })
     .returning({ id: jobs.id });
   return copy!.id;

@@ -41,6 +41,9 @@ export const contract = pgEnum("contract", [
 export const level = pgEnum("level", ["entry", "mid", "senior", "lead"]);
 export const payPeriod = pgEnum("pay_period", ["hour", "month", "year"]);
 
+/** A company's first job is public only once an administrator approves it. */
+export const standing = pgEnum("standing", ["waiting", "approved", "blocked"]);
+
 export const role = pgEnum("role", ["owner", "recruiter", "hiring_manager"]);
 
 const moment = (name: string) => timestamp(name, { withTimezone: true });
@@ -53,6 +56,11 @@ export const companies = pgTable("companies", {
   tagline: text().notNull(),
   about: text().notNull(),
   teamSize: text("team_size").notNull(),
+  // Helps the administrator to check who they are.
+  website: text(),
+  standing: standing().notNull().default("waiting"),
+  // The first approval. Later ones do not make old jobs look new.
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
   city: text().notNull(),
   country: char({ length: 2 }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -111,6 +119,8 @@ export const jobs = pgTable(
       sql`((closes_on + 1)::timestamp at time zone time_zone)`,
     ),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    // Set by an administrator. The company cannot undo it.
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     // Goes up by one with every save, so an old form cannot undo newer work.
     version: integer().notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -287,6 +297,8 @@ export const emailKind = pgEnum("email_kind", [
   "already_applied",
   "application_received",
   "cv_refused",
+  "company_approved",
+  "company_blocked",
 ]);
 
 export const emailStatus = pgEnum("email_status", [
@@ -389,6 +401,15 @@ export const jobManagers = pgTable(
 
 export type Answer = { question: string; answer: string };
 
+export const step = pgEnum("application_step", [
+  "new",
+  "call",
+  "interview",
+  "offer",
+  "hired",
+  "turned_down",
+]);
+
 /**
  * An application counts once its email address is confirmed. Until then it can
  * be anybody's, so there may be several for one address.
@@ -407,6 +428,7 @@ export const applications = pgTable(
     answers: jsonb().$type<Answer[]>().notNull().default([]),
     createdAt: moment("created_at").notNull().defaultNow(),
     confirmedAt: moment("confirmed_at"),
+    step: step().notNull().default("new"),
   },
   (row) => [
     foreignKey({
@@ -420,8 +442,50 @@ export const applications = pgTable(
     index("applications_unconfirmed")
       .on(row.createdAt)
       .where(sql`${row.confirmedAt} is null`),
-    index("applications_company").on(row.companyId, row.jobId),
+    index("applications_company").on(row.companyId, row.jobId, row.step),
     check("applications_lower_email", sql`${row.email} = lower(${row.email})`),
+  ],
+);
+
+export const eventKind = pgEnum("event_kind", ["moved", "opened_cv", "note"]);
+
+/**
+ * What the company did with an application: who moved it, who opened the CV,
+ * and the notes. Only a note can be removed, and only by its writer.
+ */
+export const applicationEvents = pgTable(
+  "application_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    kind: eventKind().notNull(),
+    userId: uuid("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    // Kept here too, so the record still says who after an account is gone.
+    userName: text("user_name").notNull(),
+    fromStep: step("from_step"),
+    toStep: step("to_step"),
+    note: text(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (event) => [
+    index("application_events_history").on(
+      event.applicationId,
+      event.createdAt,
+    ),
+    index("application_events_user").on(event.userId),
+    check(
+      "application_events_moves",
+      sql`(${event.kind} = 'moved') = (${event.fromStep} is not null
+        and ${event.toStep} is not null)`,
+    ),
+    check(
+      "application_events_notes",
+      sql`(${event.kind} = 'note') = (${event.note} is not null)`,
+    ),
   ],
 );
 
@@ -460,7 +524,109 @@ export const files = pgTable(
   ],
 );
 
+/** One round of reading a source, so an administrator can see each day. */
+export const jobRefreshes = pgTable(
+  "job_refreshes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    source: text().notNull(),
+    startedAt: moment("started_at").notNull().defaultNow(),
+    finishedAt: moment("finished_at"),
+    added: integer().notNull().default(0),
+    removed: integer().notNull().default(0),
+    total: integer(),
+    problem: text(),
+  },
+  (row) => [index("job_refreshes_newest").on(row.source, row.startedAt)],
+);
+
+export const reportReason = pgEnum("report_reason", [
+  "scam",
+  "asks_for_money",
+  "wrong_facts",
+  "unfair",
+  "closed",
+  "other",
+]);
+
+/** What a visitor says about a job. It holds nothing about the visitor. */
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // Empty once a job from another site has closed and been removed.
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    jobTitle: text("job_title").notNull(),
+    employer: text().notNull(),
+    reason: reportReason().notNull(),
+    details: text().notNull().default(""),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    handledAt: moment("handled_at"),
+  },
+  (row) => [
+    index("reports_job").on(row.jobId),
+    index("reports_waiting")
+      .on(row.createdAt)
+      .where(sql`${row.handledAt} is null`),
+  ],
+);
+
+/** Administrators come from the settings of the server, not from a table. */
+export const adminSessions = pgTable(
+  "admin_sessions",
+  {
+    // A fingerprint. A stolen copy of this table cannot be used to sign in.
+    tokenHash: text("token_hash").primaryKey(),
+    admin: text().notNull(),
+    // Which code from the app was used, so nobody can use it a second time.
+    codeStep: integer("code_step").notNull(),
+    createdAt: moment("created_at").notNull().defaultNow(),
+    expiresAt: moment("expires_at").notNull(),
+  },
+  (row) => [unique("admin_sessions_code_once").on(row.admin, row.codeStep)],
+);
+
+export const adminAction = pgEnum("admin_action", [
+  "signed_in",
+  "approved_company",
+  "blocked_company",
+  "hid_job",
+  "showed_job",
+  "dismissed_reports",
+  "asked_for_jobs",
+]);
+
+/** Everything an administrator did. Nothing on the site changes or removes it. */
+export const adminEvents = pgTable(
+  "admin_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    admin: text().notNull(),
+    action: adminAction().notNull(),
+    companyId: uuid("company_id").references(() => companies.id, {
+      onDelete: "set null",
+    }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    subject: text().notNull().default(""),
+    reason: text().notNull().default(""),
+    createdAt: moment("created_at").notNull().defaultNow(),
+  },
+  (row) => [
+    index("admin_events_newest").on(row.createdAt),
+    index("admin_events_company").on(row.companyId),
+    index("admin_events_job").on(row.jobId),
+  ],
+);
+
 export type EmailKind = (typeof emailKind.enumValues)[number];
 export type Role = (typeof role.enumValues)[number];
+export type Step = (typeof step.enumValues)[number];
+export type Standing = (typeof standing.enumValues)[number];
+export type ReportReason = (typeof reportReason.enumValues)[number];
+export type AdminAction = (typeof adminAction.enumValues)[number];
+export type Hours = (typeof hours.enumValues)[number];
+export type Contract = (typeof contract.enumValues)[number];
+export type Level = (typeof level.enumValues)[number];
+export type PayPeriod = (typeof payPeriod.enumValues)[number];
 export type Company = typeof companies.$inferSelect;
 export type Job = Omit<typeof jobs.$inferSelect, "search">;

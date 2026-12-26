@@ -1,15 +1,22 @@
 /** Next.js runs this once, when the server starts. */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { applicationsAreOpen, areaIsOpen, outsideJobsAreOn, siteSecret } =
+  const { applicationsAreOpen, areaIsOpen, outsideSources, siteSecret } =
     await import("@/lib/settings");
-  if (outsideJobsAreOn()) {
-    const [{ getDb }, { himalayas }, { startSource }] = await Promise.all([
-      import("@/db"),
-      import("@/sources/himalayas"),
-      import("@/sources/refresh"),
-    ]);
-    startSource(getDb(), himalayas());
+  // A mistake in this setting should stop the start, not the first sign-in.
+  (await import("@/admin/admins")).readAdmins();
+  const names = outsideSources();
+  if (names.length > 0) {
+    const [{ getDb }, { himalayas }, { jobicy }, { startSource }] =
+      await Promise.all([
+        import("@/db"),
+        import("@/sources/himalayas"),
+        import("@/sources/jobicy"),
+        import("@/sources/refresh"),
+      ]);
+    // A new platform needs a reader, a line here and one in sources/names.ts.
+    const readers = { himalayas, jobicy };
+    for (const name of names) startSource(getDb(), readers[name]());
   }
   // Every email and every file belongs to the company area.
   if (!areaIsOpen()) return;

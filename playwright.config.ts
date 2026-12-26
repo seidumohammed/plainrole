@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { admins } from "./tests/admins";
 import { databaseUrl, FILES, MAIL } from "./tests/databases";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -31,13 +32,13 @@ export default defineConfig({
     { name: "phone", testMatch: "browse.spec.ts", use: phone },
     {
       name: "company desktop",
-      testMatch: /(company|account|apply)\.spec\.ts/,
+      testMatch: /(company|account|apply|review|admin)\.spec\.ts/,
       dependencies: ["desktop", "phone"],
       use: desktop,
     },
     {
       name: "company phone",
-      testMatch: /(company|account|apply)\.spec\.ts/,
+      testMatch: /(company|account|apply|review|admin)\.spec\.ts/,
       dependencies: ["desktop", "phone"],
       use: phone,
     },
@@ -53,6 +54,7 @@ export default defineConfig({
       MAIL_FOLDER: MAIL,
       APPLICATIONS: "on",
       OUTSIDE_JOBS: "off",
+      ADMINS: admins.map(({ setting }) => setting).join(","),
       FILES_FOLDER: FILES,
       SCANNER: "stand-in",
       SITE_URL: `http://127.0.0.1:${port}`,

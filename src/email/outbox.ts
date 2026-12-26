@@ -31,6 +31,8 @@ const HOURS_TO_TRY: Record<EmailKind, number> = {
   already_applied: 12,
   application_received: 20,
   cv_refused: 20,
+  company_approved: 20,
+  company_blocked: 20,
 };
 
 /** So nobody can fill a stranger's inbox. Their earlier emails still work. */

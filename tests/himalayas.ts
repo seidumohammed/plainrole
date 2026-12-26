@@ -1,4 +1,4 @@
-import type { Ask } from "@/sources/himalayas";
+import type { Ask } from "@/sources/outside-job";
 
 const DAY = 86_400;
 const now = () => Math.floor(Date.now() / 1000);

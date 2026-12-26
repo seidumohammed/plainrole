@@ -1,0 +1,27 @@
+# The free server sleeps when nobody visits, and then it reads no new jobs. This
+# visit wakes it once a day and waits until every platform has been read. If
+# that fails, GitHub sends an email to the owner of the repository.
+name: Daily jobs
+on:
+  schedule:
+    # Not on the hour, as the platforms ask.
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE: ${{ vars.SITE_ADDRESS || 'https://plainrole.onrender.com' }}
+    steps:
+      - run: |
+          for _ in $(seq 25); do
+            answer=$(curl -s --max-time 90 "$SITE/healthz/jobs" || true)
+            echo "$(date -u +%H:%M) ${answer:0:100}"
+            test "$answer" = ok && exit 0
+            sleep 60
+          done
+          echo "The jobs were not read. Look at the overview in /admin"
+          exit 1

@@ -104,6 +104,10 @@ export function dayIn(timeZone: string, moment: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+/** "14 January 2027, 09:05 UTC", for records of who did what. */
+export const formatMoment = (moment: Date): string =>
+  `${formatDate(dayIn("UTC", moment))}, ${moment.toISOString().slice(11, 16)} UTC`;
+
 /**
  * "Closes today" or "Closes tomorrow", judged where the job is. Use it only on
  * pages made fresh for each visit, because a stored page would keep old words.

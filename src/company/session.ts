@@ -41,6 +41,7 @@ export async function requireMember(action?: Action): Promise<Member> {
   if (!(await currentUser())) redirect("/sign-in");
   const member = await currentMember();
   if (!member) redirect("/company/start");
+  if (member.standing === "blocked") redirect("/company/blocked");
   if (action && !can(member.role, action)) notFound();
   return member;
 }

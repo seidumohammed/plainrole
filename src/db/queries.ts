@@ -7,6 +7,7 @@ import {
   exists,
   getTableColumns,
   gt,
+  isNull,
   lte,
   ne,
   sql,
@@ -18,14 +19,27 @@ import { companies, jobs } from "./schema";
  * The only definition of a job people can still apply to. It compares the
  * closing time itself, so a late background job cannot leave old jobs listed.
  */
-export const isOpen = and(
+export const isRunning = and(
   eq(jobs.status, "open"),
   lte(jobs.publishedAt, sql`now()`),
   gt(jobs.closesAt, sql`now()`),
 );
 
+/**
+ * Whether the public may see a job at all: its company is approved, and no
+ * administrator has hidden it. A job from another site has no company here.
+ */
+const isShown = and(
+  isNull(jobs.hiddenAt),
+  sql`(${jobs.companyId} is null or ${jobs.companyId} in (
+    select id from companies where standing = 'approved'))`,
+);
+
+export const isOpen = and(isRunning, isShown);
+
 /** Jobs the public may read about. Drafts are treated as missing. */
 const isPublished = and(
+  isShown,
   ne(jobs.status, "draft"),
   lte(jobs.publishedAt, sql`now()`),
 );

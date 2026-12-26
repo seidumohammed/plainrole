@@ -104,8 +104,11 @@ test("a job from another site names it, and leads there to apply", async ({
     "https://himalayas.app/companies/tarn/jobs/one?utm_source=api",
   );
   await expect(
-    page.getByRole("link", { name: "Himalayas", exact: true }),
-  ).toHaveAttribute("href", "https://himalayas.app/companies/tarn/jobs/one");
+    page.locator("#main").getByRole("link", { name: "Himalayas", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    "https://himalayas.app/companies/tarn/jobs/one?utm_source=api",
+  );
   // The source does not allow its jobs in search engines' job lists.
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(
     0,

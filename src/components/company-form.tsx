@@ -53,6 +53,11 @@ export function CompanyForm({
                 options={countries}
               />
             </div>
+            <TextField
+              {...field("website")}
+              label="Website"
+              hint="Optional. It helps us to check your company. Visitors do not see it."
+            />
             <div className="buttons">
               <button className="button" disabled={busy}>
                 {button}

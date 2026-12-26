@@ -1,26 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { accessible, company, mailed, register, test } from "./people";
-
-const inTenDays = () =>
-  new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
-
-async function fillJob(page: Page, title: string) {
-  await page.goto("/company/jobs/new");
-  await page.getByLabel("Job title").fill(title);
-  await page.getByLabel("Summary").fill("Pay people correctly and on time.");
-  await page.getByLabel("Kind of work").selectOption("accounting");
-  await page.getByLabel("Lowest pay").fill("38,000");
-  await page.getByLabel("Highest pay").fill("44000");
-  await page.getByLabel("Paid for").selectOption("year");
-  await page.getByLabel("Where the work happens").selectOption("on_site");
-  await page.getByLabel("Hours").selectOption("full_time");
-  await page.getByLabel("City").fill("Leeds");
-  await page.getByLabel("Country").selectOption("GB");
-  await page.getByLabel("Last day to apply").fill(inTenDays());
-  await page.getByLabel("What they will do").fill("Run the payroll");
-  await page.getByLabel("What they need").fill("Care with numbers");
-  await page.getByLabel("How you decide").fill("A call\nAn interview");
-}
+import { accessible, company, fillJob, mailed, register, test } from "./people";
 
 const publish = async (page: Page, title: string) => {
   await fillJob(page, title);

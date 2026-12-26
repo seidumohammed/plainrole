@@ -9,13 +9,20 @@ import {
   vi,
 } from "vitest";
 import { getPublishedJob, listCompanies } from "@/db/queries";
-import { jobs, jobSources } from "@/db/schema";
+import { jobRefreshes, jobs, jobSources } from "@/db/schema";
 import { searchJobs } from "@/db/search";
 import { readFilters } from "@/lib/filters";
 import { himalayas } from "@/sources/himalayas";
-import { nextRefreshDue, refresh } from "@/sources/refresh";
+import { jobicy } from "@/sources/jobicy";
+import {
+  nextRefreshDue,
+  refresh,
+  refreshNow,
+  staleSources,
+} from "@/sources/refresh";
 import { emptyTables, freshDatabase } from "../databases";
 import { outside, pretendSource } from "../himalayas";
+import { jobicyJob, pretendJobicy } from "../jobicy";
 
 let { db, pool } = {} as Awaited<ReturnType<typeof freshDatabase>>;
 const run = (pages: Parameters<typeof pretendSource>[0]) =>
@@ -33,6 +40,7 @@ beforeEach(async () => {
   await emptyTables(db);
   await db.delete(jobs);
   await db.delete(jobSources);
+  await db.delete(jobRefreshes);
 });
 afterAll(() => pool?.end());
 
@@ -147,5 +155,131 @@ describe("reading the jobs of another site", () => {
       .set({ nextTryAt: sql`now() + interval '5 minutes'`, attempts: 1 })
       .where(eq(jobSources.name, "himalayas"));
     expect(await nextRefreshDue(db, himalayas())).toBeLessThanOrEqual(300_000);
+  });
+});
+
+describe("several platforms", () => {
+  const rounds = () =>
+    db.select().from(jobRefreshes).orderBy(asc(jobRefreshes.startedAt));
+  const nurse = (changes = {}) =>
+    outside("nurse", {
+      title: "Nurse",
+      companyName: "Fell Care",
+      locationRestrictions: ["Ireland"],
+      ...changes,
+    });
+
+  it("asks Jobicy about many jobs at once, and trusts only clear answers", async () => {
+    const all = [1, 2, 3].map((id) =>
+      jobicyJob(id, { jobTitle: `Nurse ${id}` }),
+    );
+    await refresh(db, jobicy(pretendJobicy([[all[0]!], all.slice(1)]).ask, 0));
+    expect(await titles()).toHaveLength(3);
+    await makeDue();
+    await db.update(jobs).set({ checkedAt: sql`now() - interval '1 day'` });
+    const next = pretendJobicy([[]], { 1: "active", 2: "closed" });
+    await refresh(db, jobicy(next.ask, 0));
+    // Job 3 has no answer yet, so it stays for now, but not as confirmed.
+    expect(await titles()).toEqual(["Nurse 1", "Nurse 3"]);
+    expect(next.asked).toEqual(["/api/jobs", "/api/jobs/status"]);
+    const fresh = await db.$count(
+      jobs,
+      sql`${jobs.checkedAt} > now() - interval '1 hour'`,
+    );
+    expect(fresh).toBe(1);
+  });
+
+  it("shows a job once when two platforms have it", async () => {
+    await run({ newest: [[nurse()]] });
+    const again = [
+      jobicyJob(1),
+      jobicyJob(2, { jobGeo: "USA" }),
+      jobicyJob(3, { companyName: "Other Care" }),
+    ];
+    await refresh(db, jobicy(pretendJobicy([again]).ask, 0));
+    const all = await db.select().from(jobs);
+    expect(
+      all.map(({ source, sourceId }) => `${source}${sourceId}`).sort(),
+    ).toEqual(["jobicy2", "jobicy3", `himalayas${nurse().guid}`].sort());
+  });
+
+  it("removes a copy that slipped in at the same moment", async () => {
+    await refresh(db, jobicy(pretendJobicy([[jobicyJob(1)]]).ask, 0));
+    await db.update(jobs).set({ employer: "Somebody else" });
+    await run({ newest: [[nurse()]] });
+    await db.update(jobs).set({ employer: "Fell Care" });
+    await makeDue();
+    await run({ newest: [[nurse()]] });
+    const all = await db.select().from(jobs);
+    expect(all.map(({ source }) => source)).toEqual(["jobicy"]);
+  });
+
+  it("leaves the jobs of the other platform alone", async () => {
+    await run({ newest: [[outside("one")]] });
+    await refresh(db, jobicy(pretendJobicy([[jobicyJob(1)]]).ask, 0));
+    await makeDue();
+    await db.update(jobs).set({ checkedAt: sql`now() - interval '1 day'` });
+    await refresh(db, jobicy(pretendJobicy([[]], { 1: "closed" }).ask, 0));
+    expect(await titles()).toEqual(["Product Designer"]);
+  });
+
+  it("writes down each round, with its problem", async () => {
+    const one = outside("one", { title: "one" });
+    await run({ newest: [[one, outside("two", { title: "two" })]] });
+    await makeDue();
+    await db.update(jobs).set({ checkedAt: sql`now() - interval '1 day'` });
+    await run({ newest: [[one, outside("three", { title: "three" })]] });
+    await makeDue();
+    const down = himalayas(async () => new Response("", { status: 500 }), 0);
+    await expect(refresh(db, down)).rejects.toThrow();
+    expect(await rounds()).toMatchObject([
+      { added: 2, removed: 0, total: 2, problem: null },
+      { added: 1, removed: 1, total: 2, problem: null },
+      {
+        total: null,
+        problem: expect.stringMatching(/^Himalayas answered 500/),
+      },
+    ]);
+  });
+
+  it("does not bring a hidden job back", async () => {
+    await run({ newest: [[outside("one")]] });
+    await db.update(jobs).set({ hiddenAt: sql`now()` });
+    await makeDue();
+    await run({ newest: [[outside("one", { title: "New title" })]] });
+    expect((await db.select().from(jobs))[0]).toMatchObject({
+      title: "New title",
+      hiddenAt: expect.any(Date),
+    });
+    expect((await searchJobs(db, readFilters({}))).jobs).toEqual([]);
+  });
+
+  it("can be asked for a round now, but not twice in an hour", async () => {
+    expect(await refreshNow(db, "himalayas")).toBe(false);
+    await run({ newest: [[outside("one")]] });
+    expect(await refreshNow(db, "himalayas")).toBe(false);
+    await db
+      .update(jobSources)
+      .set({ finishedAt: sql`now() - interval '2 hours'` });
+    expect(await refreshNow(db, "himalayas")).toBe(true);
+    expect(await nextRefreshDue(db, himalayas())).toBeLessThanOrEqual(0);
+    // As if that round were running.
+    await db.update(jobSources).set({
+      attempts: 1,
+      nextTryAt: sql`now() + interval '5 minutes'`,
+    });
+    expect(await refreshNow(db, "himalayas")).toBe(false);
+  });
+
+  it("tells the daily visit which platforms are still waiting", async () => {
+    const both = ["himalayas", "jobicy"];
+    expect(await staleSources(db, both)).toEqual(both);
+    await run({ newest: [[outside("one")]] });
+    expect(await staleSources(db, both)).toEqual(["jobicy"]);
+    await db
+      .update(jobSources)
+      .set({ finishedAt: sql`now() - interval '1 day'` });
+    expect(await staleSources(db, ["himalayas"])).toEqual(["himalayas"]);
+    expect(await staleSources(db, [])).toEqual([]);
   });
 });
